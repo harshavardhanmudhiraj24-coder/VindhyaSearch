@@ -28,3 +28,7 @@ logs/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Backup files
+*.backup
+*.before-bm25

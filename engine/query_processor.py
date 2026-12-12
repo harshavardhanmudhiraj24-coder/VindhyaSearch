@@ -19,6 +19,13 @@ class QueryProcessor:
         "chemistry", "biology", "mathematics", "universe",
         "planet", "planets", "satellite", "satellites",
         "nasa", "isro", "nirvos", "vindhya",
+        "nptel", "aiims", "ncert", "cbse", "upsc", "jee",
+        "neet", "cuet", "josaa", "csab", "diksha", "swayam",
+        "swayamprabha", "rgukt", "rguktn", "rguktrkv",
+        "rguktong", "rguktsklm", "iit", "nit", "iiit",
+        "bits", "jipmer", "barc", "csir", "ceeri", "icar",
+        "igod", "digilocker", "ibps", "ssc", "nta", "aicte",
+        "ndl", "nios", "sathee", "unacademy", "byjus",
     }
 
     SPELLING_OVERRIDES = {

@@ -75,7 +75,13 @@ class DomainAllowlist:
         except ValueError:
             return False
 
-        return hostname in self.allowed_hosts
+        if hostname in self.allowed_hosts:
+            return True
+        if hostname.startswith("www.") and hostname[4:] in self.allowed_hosts:
+            return True
+        if ("www." + hostname) in self.allowed_hosts:
+            return True
+        return False
 
     def require_allowed(self, url):
         if not self.allows(url):

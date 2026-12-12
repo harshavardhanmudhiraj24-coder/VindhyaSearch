@@ -33,7 +33,7 @@ class RobotsManager:
             timeout=timeout,
             max_bytes=512 * 1024,
             max_redirects=3,
-            accepted_types=("text/plain",)
+            accepted_types=("text/plain", "text/html")
         )
 
         self.cache = {}
@@ -57,13 +57,16 @@ class RobotsManager:
                 self.robots_url(url)
             )
 
+            if result.get("content_type", "").lower().startswith("text/html"):
+                return ""
+
             return result["body"].decode(
                 "utf-8",
                 errors="replace"
             )
 
         except HTTPStatusError as exc:
-            if exc.status == 404:
+            if exc.status in (403, 404):
                 return ""
 
             return None

@@ -177,10 +177,27 @@ class VindhyaIndex:
             term_frequency * (k1 + 1)
         ) / denominator
 
+
+    @staticmethod
+    def compact_summary_and_keywords(text, max_summary_chars=240, max_keywords=20):
+        raw = ' '.join((text or '').split())
+        if not raw:
+            return ''
+        if len(raw) <= max_summary_chars:
+            return raw
+        summary = raw[:max_summary_chars].rstrip()
+        stops = {'the','and','for','with','that','this','from','are','was','were','have','has','had','into','onto','over','under','between','about','after','before','your','their','they','them','its','can','will','all','any','not','but','use','used','using','more','most','such','than','when','what','which','where','who','how','why','a','an','of','to','in','on','at','by','or','as','is','it'}
+        counts = {}
+        for tok in re.findall(r'[a-z0-9]{2,}', raw.lower()):
+            if tok not in stops and not tok.isdigit():
+                counts[tok] = counts.get(tok, 0) + 1
+        top_kw = [w for w, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:max_keywords]]
+        return summary + ' - Keywords: ' + ', '.join(top_kw) if top_kw else summary
+
     def index_document(self, url, title, body):
 
         title = title or ""
-        body = body or ""
+        body = self.compact_summary_and_keywords(body)
 
         title_words = Counter(
             self.tokenize(title)

@@ -38,3 +38,8 @@ Thumbs.db
 # Local seed data
 data/seeds.txt
 data/student_seeds.txt
+backups/
+*.zip
+*.bak
+*.lnk
+'

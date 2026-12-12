@@ -3,6 +3,15 @@ import ipaddress
 import math
 import socket
 import ssl
+try:
+    import truststore
+except ImportError:
+    truststore = None
+
+def _build_ssl_context():
+    if truststore is not None:
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    return ssl.create_default_context()
 
 from urllib.parse import urljoin, urlsplit, urldefrag
 
@@ -51,7 +60,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
             host,
             port,
             timeout=timeout,
-            context=ssl.create_default_context()
+            context=_build_ssl_context()
         )
 
         self.pinned_ip = ip

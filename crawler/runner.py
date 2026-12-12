@@ -114,6 +114,12 @@ def build_parser():
     )
 
     parser.add_argument(
+        "--sitemaps",
+        action="store_true",
+        help="Discover permitted pages from approved-site sitemaps",
+    )
+
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print the crawl report as JSON",
@@ -185,6 +191,7 @@ def main(argv=None):
             minimum_delay=args.minimum_delay,
             allowlist=allowlist,
             semantic_enabled=semantic_enabled,
+            sitemap_discovery=args.sitemaps,
         )
 
         added = 0

@@ -561,6 +561,7 @@ class TestVindhyaCrawler(unittest.TestCase):
     def test_rejected_page_still_discovers_approved_links(self):
 
         self.enable_student_allowlist()
+        self.crawler.follow_links_from_non_accepted = True
 
         html = """
         <html>

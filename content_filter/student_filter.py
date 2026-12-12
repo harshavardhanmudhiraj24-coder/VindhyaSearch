@@ -12,12 +12,31 @@ class FilterDecision(str, Enum):
 class StudentContentFilter:
 
     MIN_TEXT_LENGTH = 60
+    MIN_UNIQUE_WORDS = 12
+    MIN_SENTENCES = 2
+    MIN_UNIQUE_SENTENCE_RATIO = 0.50
+
+    STOP_WORDS = {
+        "the", "and", "for", "are", "was", "were", "with",
+        "that", "this", "from", "have", "has", "had", "its",
+        "their", "they", "them", "you", "your", "our", "out",
+        "into", "about", "also", "than", "then", "when",
+        "where", "which", "while", "who", "what", "how",
+        "why", "can", "could", "would", "should", "will",
+        "shall", "may", "might", "not", "but", "all",
+        "any", "some", "more", "most", "such", "these",
+        "those", "there", "here", "been", "being", "does",
+        "did", "doing", "each", "other", "through", "over",
+        "under", "between", "within", "without",
+        "students", "student",
+    }
 
     EDUCATIONAL_TERMS = {
         "science", "scientific", "physics", "chemistry", "biology",
         "mathematics", "maths", "engineering", "technology",
         "programming", "computer science", "astronomy",
-        "space exploration", "planet", "planets", "solar system",
+        "space exploration", "exploration", "explore",
+        "planet", "planets", "solar system",
         "history", "historical", "geography", "geographical",
         "economics", "constitution", "government", "law",
         "environment", "climate", "agriculture", "literature",
@@ -133,6 +152,49 @@ class StudentContentFilter:
             if pattern.search(text)
         ]
 
+    @classmethod
+    def _quality_metrics(cls, body):
+        words = re.findall(r"\b[a-z0-9]+\b", body.casefold())
+
+        content_words = [
+            word for word in words
+            if len(word) > 2 and word not in cls.STOP_WORDS
+        ]
+
+        unique_words = set(content_words)
+
+        sentences = [
+            sentence.strip()
+            for sentence in re.split(r"(?<=[.!?])\s+", body)
+            if len(re.findall(r"\b[a-z0-9]+\b", sentence)) >= 3
+        ]
+
+        normalized_sentences = {
+            re.sub(r"\W+", " ", sentence.casefold()).strip()
+            for sentence in sentences
+        }
+
+        sentence_ratio = (
+            len(normalized_sentences) / len(sentences)
+            if sentences else 0.0
+        )
+
+        return {
+            "word_count": len(words),
+            "unique_word_count": len(unique_words),
+            "sentence_count": len(sentences),
+            "unique_sentence_ratio": sentence_ratio,
+        }
+
+    @classmethod
+    def _quality_is_sufficient(cls, metrics):
+        return (
+            metrics["unique_word_count"] >= cls.MIN_UNIQUE_WORDS
+            and metrics["sentence_count"] >= cls.MIN_SENTENCES
+            and metrics["unique_sentence_ratio"]
+            >= cls.MIN_UNIQUE_SENTENCE_RATIO
+        )
+
     def classify(
         self,
         title="",
@@ -198,6 +260,30 @@ class StudentContentFilter:
                 "matched_terms": unsuitable_body,
             }
 
+        metrics = self._quality_metrics(body_text)
+
+        if len(body_text) < self.MIN_TEXT_LENGTH:
+            return {
+                "decision": FilterDecision.REVIEW.value,
+                "reason": (
+                    "Insufficient main content for reliable "
+                    "classification."
+                ),
+                "matched_terms": [],
+                "quality_metrics": metrics,
+            }
+
+        if not self._quality_is_sufficient(metrics):
+            return {
+                "decision": FilterDecision.REVIEW.value,
+                "reason": (
+                    "Main content does not meet minimum quality "
+                    "and repetition checks."
+                ),
+                "matched_terms": sorted(set(body_terms)),
+                "quality_metrics": metrics,
+            }
+
         strong_title_signal = bool(
             self._educational_matches(title_text.casefold())
             or self._pattern_matches(
@@ -234,7 +320,6 @@ class StudentContentFilter:
                 or strong_heading_signal
                 or bool(metadata_phrases)
                 or len(metadata_terms) >= 2
-                or len(body_terms) >= 4
             )
         )
 
@@ -243,7 +328,7 @@ class StudentContentFilter:
                 "decision": FilterDecision.ACCEPT.value,
                 "reason": (
                     "Educational relevance is supported by page "
-                    "metadata and meaningful main content."
+                    "metadata, meaningful content and quality checks."
                 ),
                 "matched_terms": sorted(
                     set(
@@ -252,16 +337,7 @@ class StudentContentFilter:
                         + educational_phrases
                     )
                 ),
-            }
-
-        if len(body_text) < self.MIN_TEXT_LENGTH:
-            return {
-                "decision": FilterDecision.REVIEW.value,
-                "reason": (
-                    "Insufficient main content for reliable "
-                    "classification."
-                ),
-                "matched_terms": [],
+                "quality_metrics": metrics,
             }
 
         return {
@@ -272,4 +348,5 @@ class StudentContentFilter:
             "matched_terms": sorted(
                 set(metadata_terms + body_terms + educational_phrases)
             ),
+            "quality_metrics": metrics,
         }

@@ -230,6 +230,45 @@ class TestStudentContentFilter(unittest.TestCase):
         result = self.content_filter.classify()
         self.assertEqual(result["decision"], FilterDecision.REVIEW.value)
 
+    def test_repeated_sentences_are_sent_for_review(self):
+        sentence = (
+            "Science research explains technology and history "
+            "through educational knowledge and detailed analysis."
+        )
+        result = self.content_filter.classify(
+            title="Science Research",
+            body=" ".join([sentence] * 4),
+        )
+        self.assertEqual(result["decision"], FilterDecision.REVIEW.value)
+
+    def test_keyword_stuffing_without_explanation_is_not_accepted(self):
+        result = self.content_filter.classify(
+            title="Latest Updates",
+            body=(
+                "Science history technology research education geography "
+                "biology chemistry physics mathematics astronomy economics "
+                "and engineering are listed here for website visitors. "
+                "Science history technology research education geography "
+                "biology chemistry physics mathematics astronomy economics "
+                "and engineering appear as repeated keywords."
+            ),
+        )
+        self.assertNotEqual(
+            result["decision"],
+            FilterDecision.ACCEPT.value
+        )
+
+    def test_low_quality_content_is_sent_for_review(self):
+        result = self.content_filter.classify(
+            title="Introduction to Science",
+            body=(
+                "Science is important. "
+                "Science is useful. "
+                "Science is interesting."
+            ),
+        )
+        self.assertEqual(result["decision"], FilterDecision.REVIEW.value)
+
 
 if __name__ == "__main__":
     unittest.main()

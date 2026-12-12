@@ -330,8 +330,15 @@ class TestVindhyaCrawler(unittest.TestCase):
             <head><title>Science</title></head>
             <body>
                 <p>
-                    Science education and research.
-                    Students learn about scientific discoveries.
+                    Science education and research help students
+                    understand the natural world. Scientific
+                    discoveries are made through observation,
+                    experiments, evidence and careful analysis.
+                    Students learn how matter, energy and living
+                    organisms interact. Physics, chemistry and
+                    biology are important branches of science.
+                    Research helps people explain natural events
+                    and develop new knowledge and technology.
                 </p>
                 <a href="https://youtube.com/">External video</a>
                 <a href="/science">Approved science page</a>

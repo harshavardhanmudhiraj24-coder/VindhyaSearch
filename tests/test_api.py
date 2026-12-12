@@ -237,6 +237,155 @@ class TestVindhyaAPI(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_search_finds_chatgpt(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "ChatGPT"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertGreaterEqual(data["count"], 1)
+
+        result = data["results"][0]
+
+        self.assertEqual(result["title"], "ChatGPT")
+        self.assertEqual(
+            result["url"],
+            "https://chatgpt.com/"
+        )
+        self.assertEqual(result["type"], "ai_service")
+        self.assertEqual(result["category"], "AI Assistant")
+
+    def test_search_finds_ai_service_alias(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "gpt"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        results = response.json()["results"]
+
+        self.assertGreaterEqual(len(results), 1)
+
+        self.assertEqual(
+            results[0]["title"],
+            "ChatGPT"
+        )
+
+    def test_search_finds_gemini(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "Gemini"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        results = response.json()["results"]
+
+        self.assertGreaterEqual(len(results), 1)
+
+        self.assertEqual(
+            results[0]["url"],
+            "https://gemini.google.com/"
+        )
+
+    def test_search_finds_claude(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "Claude"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        results = response.json()["results"]
+
+        self.assertGreaterEqual(len(results), 1)
+
+        self.assertEqual(
+            results[0]["url"],
+            "https://claude.ai/"
+        )
+
+    def test_ai_tools_search_returns_catalog(self):
+
+        response = self.client.get(
+            "/search",
+            params={
+                "q": "AI tools",
+                "limit": 50
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertEqual(data["count"], 12)
+
+        titles = [
+            result["title"]
+            for result in data["results"]
+        ]
+
+        self.assertIn("ChatGPT", titles)
+        self.assertIn("Google Gemini", titles)
+        self.assertIn("Claude", titles)
+        self.assertIn("Microsoft Copilot", titles)
+        self.assertIn("Perplexity", titles)
+
+        for result in data["results"]:
+            self.assertEqual(
+                result["type"],
+                "ai_service"
+            )
+            self.assertTrue(
+                result["url"].startswith("https://")
+            )
+
+    def test_ai_service_results_respect_limit(self):
+
+        response = self.client.get(
+            "/search",
+            params={
+                "q": "AI tools",
+                "limit": 5
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 5)
+
+    def test_normal_search_still_works_with_ai_directory(self):
+
+        self.add_test_document()
+
+        response = self.client.get(
+            "/search",
+            params={"q": "Mars"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        results = response.json()["results"]
+
+        self.assertEqual(
+            results[0]["title"],
+            "Mars Exploration"
+        )
+
+        self.assertNotIn(
+            "type",
+            results[0]
+        )
+
     def test_stats_endpoint(self):
 
         self.add_test_document()

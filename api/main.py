@@ -1,8 +1,12 @@
 
+import json
 import logging
 import os
+import re
 import sqlite3
+from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +17,29 @@ from engine.query_processor import QueryProcessor
 
 
 logger = logging.getLogger(__name__)
+
+AI_SERVICES_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "ai_services.json"
+)
+
+AI_CATALOG_QUERIES = {
+    "ai",
+    "ai tool",
+    "ai tools",
+    "ai app",
+    "ai apps",
+    "ai website",
+    "ai websites",
+    "ai assistant",
+    "ai assistants",
+    "ai service",
+    "ai services",
+    "artificial intelligence",
+    "chatbots",
+}
+
 
 app = FastAPI(
     title="Vindhya Search API",
@@ -29,6 +56,195 @@ app.add_middleware(
 )
 
 index: Optional[VindhyaIndex] = None
+
+
+def normalize_text(value):
+    """Normalize text for matching names and aliases."""
+
+    return re.sub(
+        r"[^a-z0-9]+",
+        " ",
+        str(value).lower()
+    ).strip()
+
+
+def load_ai_services():
+    """
+    Load the curated AI service directory.
+
+    Only valid HTTPS URLs are accepted.
+    If the file is missing or invalid, normal search continues.
+    """
+
+    try:
+        with AI_SERVICES_PATH.open(
+            "r",
+            encoding="utf-8"
+        ) as file:
+            services = json.load(file)
+
+        if not isinstance(services, list):
+            raise ValueError(
+                "AI services file must contain a JSON list"
+            )
+
+        valid_services = []
+
+        for service in services:
+            if not isinstance(service, dict):
+                continue
+
+            name = str(
+                service.get("name", "")
+            ).strip()
+
+            url = str(
+                service.get("url", "")
+            ).strip()
+
+            description = str(
+                service.get("description", "")
+            ).strip()
+
+            category = str(
+                service.get("category", "AI Service")
+            ).strip()
+
+            parsed_url = urlsplit(url)
+
+            if (
+                not name
+                or parsed_url.scheme != "https"
+                or not parsed_url.hostname
+                or parsed_url.username
+                or parsed_url.password
+            ):
+                continue
+
+            aliases = service.get("aliases", [])
+
+            if not isinstance(aliases, list):
+                aliases = []
+
+            clean_aliases = [
+                str(alias).strip()
+                for alias in aliases
+                if str(alias).strip()
+            ]
+
+            valid_services.append({
+                "name": name,
+                "url": url,
+                "description": description,
+                "category": category,
+                "aliases": clean_aliases
+            })
+
+        return valid_services
+
+    except FileNotFoundError:
+        logger.warning(
+            "AI services file was not found: %s",
+            AI_SERVICES_PATH
+        )
+
+    except (json.JSONDecodeError, OSError, ValueError):
+        logger.exception(
+            "Unable to load the AI services directory."
+        )
+
+    return []
+
+
+def search_ai_services(query, limit):
+    """
+    Find AI services by name or alias.
+
+    Generic AI directory searches return the curated catalog.
+    """
+
+    normalized_query = normalize_text(query)
+
+    if not normalized_query:
+        return []
+
+    services = load_ai_services()
+
+    if not services:
+        return []
+
+    is_catalog_search = (
+        normalized_query in AI_CATALOG_QUERIES
+        or "ai tools" in normalized_query
+        or "ai services" in normalized_query
+        or "ai websites" in normalized_query
+        or "ai assistants" in normalized_query
+    )
+
+    matches = []
+
+    for position, service in enumerate(services):
+
+        if is_catalog_search:
+            match_score = 50 - position * 0.01
+
+        else:
+            candidates = [
+                service["name"],
+                *service["aliases"]
+            ]
+
+            normalized_candidates = [
+                normalize_text(candidate)
+                for candidate in candidates
+            ]
+
+            match_score = 0
+
+            for candidate in normalized_candidates:
+
+                if not candidate:
+                    continue
+
+                if normalized_query == candidate:
+                    match_score = max(
+                        match_score,
+                        100
+                    )
+
+                elif candidate in normalized_query:
+                    match_score = max(
+                        match_score,
+                        90
+                    )
+
+                elif (
+                    len(normalized_query) >= 4
+                    and normalized_query in candidate
+                ):
+                    match_score = max(
+                        match_score,
+                        70
+                    )
+
+        if match_score <= 0:
+            continue
+
+        matches.append({
+            "title": service["name"],
+            "url": service["url"],
+            "snippet": service["description"],
+            "score": float(match_score),
+            "type": "ai_service",
+            "category": service["category"]
+        })
+
+    matches.sort(
+        key=lambda result: result["score"],
+        reverse=True
+    )
+
+    return matches[:limit]
 
 
 def initialize_semantic_search(search_index):
@@ -51,8 +267,6 @@ def initialize_semantic_search(search_index):
         semantic_index = SemanticIndex(search_index.db)
         search_index.semantic_index = semantic_index
 
-        # Add vectors for documents that existed before semantic
-        # search was enabled.
         rows = search_index.db.execute(
             """
             SELECT id, title, body
@@ -190,7 +404,7 @@ async def search(
         )
 
     try:
-        results = search_index.search(
+        web_results = search_index.search(
             query=corrected_query,
             limit=limit,
             query_expansions=expansions
@@ -207,12 +421,10 @@ async def search(
             "Search failed. Retrying with BM25 only."
         )
 
-        # Disable a failing semantic component and retry
-        # with the existing lexical search.
         search_index.semantic_index = None
 
         try:
-            results = search_index.search(
+            web_results = search_index.search(
                 query=corrected_query,
                 limit=limit,
                 query_expansions=expansions
@@ -231,13 +443,35 @@ async def search(
                 detail="Search failed"
             )
 
+    ai_results = search_ai_services(
+        original_query,
+        limit
+    )
+
+    combined_results = []
+    seen_urls = set()
+
+    # Show matching AI services before ordinary web results.
+    for result in ai_results + web_results:
+
+        result_url = result.get("url")
+
+        if not result_url or result_url in seen_urls:
+            continue
+
+        seen_urls.add(result_url)
+        combined_results.append(result)
+
+        if len(combined_results) >= limit:
+            break
+
     return {
         "query": original_query,
         "corrected_query": corrected_query,
         "recognized_concepts": recognized_concepts,
         "expansions": expansions,
-        "count": len(results),
-        "results": results
+        "count": len(combined_results),
+        "results": combined_results
     }
 
 

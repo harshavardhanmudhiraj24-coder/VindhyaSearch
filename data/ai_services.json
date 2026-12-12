@@ -1,0 +1,86 @@
+[
+  {
+    "name": "ChatGPT",
+    "url": "https://chatgpt.com/",
+    "aliases": ["chat gpt", "gpt", "openai"],
+    "description": "AI assistant by OpenAI for questions, learning, writing and problem-solving.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Google Gemini",
+    "url": "https://gemini.google.com/",
+    "aliases": ["gemini", "google ai", "bard"],
+    "description": "Google's AI assistant for learning, research and creative tasks.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Claude",
+    "url": "https://claude.ai/",
+    "aliases": ["anthropic", "claude ai"],
+    "description": "AI assistant by Anthropic for writing, analysis and coding.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Microsoft Copilot",
+    "url": "https://copilot.microsoft.com/",
+    "aliases": ["copilot", "bing ai"],
+    "description": "Microsoft's AI assistant.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Perplexity",
+    "url": "https://www.perplexity.ai/",
+    "aliases": ["perplexity ai"],
+    "description": "AI-powered answer and research service.",
+    "category": "AI Search"
+  },
+  {
+    "name": "DeepSeek",
+    "url": "https://www.deepseek.com/",
+    "aliases": ["deep seek", "deepseek ai"],
+    "description": "AI models and assistant from DeepSeek.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Grok",
+    "url": "https://grok.com/",
+    "aliases": ["x ai", "grok ai"],
+    "description": "AI assistant from xAI.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Poe",
+    "url": "https://poe.com/",
+    "aliases": ["poe ai"],
+    "description": "Platform for accessing different AI assistants and bots.",
+    "category": "AI Platform"
+  },
+  {
+    "name": "Meta AI",
+    "url": "https://www.meta.ai/",
+    "aliases": ["meta artificial intelligence"],
+    "description": "AI assistant from Meta.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Mistral AI",
+    "url": "https://mistral.ai/",
+    "aliases": ["mistral", "le chat"],
+    "description": "AI models and assistant from Mistral.",
+    "category": "AI Platform"
+  },
+  {
+    "name": "Qwen",
+    "url": "https://qwen.ai/",
+    "aliases": ["qwen ai", "tongyi qianwen"],
+    "description": "AI models and assistant from Alibaba.",
+    "category": "AI Assistant"
+  },
+  {
+    "name": "Hugging Face",
+    "url": "https://huggingface.co/",
+    "aliases": ["huggingface", "hugging face ai"],
+    "description": "Platform for discovering and using machine-learning models and tools.",
+    "category": "AI Platform"
+  }
+]

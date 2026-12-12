@@ -1,0 +1,354 @@
+import os
+import tempfile
+import unittest
+
+from engine.index import VindhyaIndex
+
+
+class TestTokenize(unittest.TestCase):
+
+    def test_lowercase_conversion(self):
+        self.assertEqual(
+            VindhyaIndex.tokenize("HELLO World"),
+            ["hello", "world"]
+        )
+
+    def test_removes_punctuation(self):
+        self.assertEqual(
+            VindhyaIndex.tokenize("space-science, is amazing!"),
+            ["space", "science", "is", "amazing"]
+        )
+
+    def test_empty_input(self):
+        self.assertEqual(
+            VindhyaIndex.tokenize(""),
+            []
+        )
+
+    def test_none_input(self):
+        self.assertEqual(
+            VindhyaIndex.tokenize(None),
+            []
+        )
+
+    def test_numbers(self):
+        self.assertEqual(
+            VindhyaIndex.tokenize("Apollo 11 launched in 1969"),
+            ["apollo", "11", "launched", "in", "1969"]
+        )
+
+
+class TestMakeSnippet(unittest.TestCase):
+
+    def test_empty_body(self):
+        self.assertEqual(
+            VindhyaIndex.make_snippet("", ["mars"]),
+            ""
+        )
+
+    def test_matching_word(self):
+        snippet = VindhyaIndex.make_snippet(
+            "Mars is a planet in our solar system.",
+            ["mars"]
+        )
+
+        self.assertIn("Mars", snippet)
+
+    def test_no_matching_word(self):
+        body = "The Earth revolves around the Sun."
+
+        self.assertEqual(
+            VindhyaIndex.make_snippet(body, ["mars"]),
+            body
+        )
+
+    def test_maximum_length_without_match(self):
+        body = "A" * 500
+
+        snippet = VindhyaIndex.make_snippet(
+            body,
+            ["mars"],
+            max_length=100
+        )
+
+        self.assertEqual(len(snippet), 100)
+
+    def test_long_body_adds_ellipsis(self):
+        body = "A" * 150 + "Mars" + "B" * 150
+
+        snippet = VindhyaIndex.make_snippet(
+            body,
+            ["mars"],
+            max_length=100
+        )
+
+        self.assertIn("Mars", snippet)
+        self.assertTrue(snippet.startswith("..."))
+        self.assertTrue(snippet.endswith("..."))
+        self.assertLessEqual(len(snippet), 106)
+
+
+class TestVindhyaIndex(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+
+        self.db_path = os.path.join(
+            self.temp_dir.name,
+            "test_index.db"
+        )
+
+        self.index = VindhyaIndex(self.db_path)
+
+    def tearDown(self):
+        self.index.close()
+        self.temp_dir.cleanup()
+
+    def test_database_tables_created(self):
+        rows = self.index.db.execute(
+            """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table'
+            """
+        ).fetchall()
+
+        tables = {row["name"] for row in rows}
+
+        self.assertTrue(
+            {"documents", "terms", "postings"}.issubset(tables)
+        )
+
+    def test_index_document(self):
+        doc_id = self.index.index_document(
+            "https://example.com/mars",
+            "Mars Exploration",
+            "Mars is a planet."
+        )
+
+        self.assertGreater(doc_id, 0)
+
+    def test_search_finds_document(self):
+        self.index.index_document(
+            "https://example.com/mars",
+            "Mars Exploration",
+            "Mars is a planet."
+        )
+
+        results = self.index.search("mars")
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://example.com/mars"
+        )
+
+    def test_search_result_structure(self):
+        self.index.index_document(
+            "https://example.com/space",
+            "Space Science",
+            "Study planets and stars."
+        )
+
+        result = self.index.search("space")[0]
+
+        self.assertEqual(
+            set(result.keys()),
+            {"title", "url", "snippet", "score"}
+        )
+
+        self.assertIsInstance(result["score"], float)
+
+    def test_search_unknown_word(self):
+        self.index.index_document(
+            "https://example.com",
+            "Space Science",
+            "Study planets and stars."
+        )
+
+        self.assertEqual(
+            self.index.search("dinosaurs"),
+            []
+        )
+
+    def test_empty_query(self):
+        self.index.index_document(
+            "https://example.com",
+            "Space Science",
+            "Study planets and stars."
+        )
+
+        self.assertEqual(self.index.search(""), [])
+        self.assertEqual(self.index.search("!!!"), [])
+
+    def test_non_positive_limit(self):
+        self.index.index_document(
+            "https://example.com",
+            "Space Science",
+            "Study planets and stars."
+        )
+
+        self.assertEqual(
+            self.index.search("space", limit=0),
+            []
+        )
+
+        self.assertEqual(
+            self.index.search("space", limit=-1),
+            []
+        )
+
+    def test_search_limit(self):
+        for number in range(5):
+            self.index.index_document(
+                "https://example.com/page" + str(number),
+                "Space Science",
+                "Space and planets."
+            )
+
+        results = self.index.search("space", limit=2)
+
+        self.assertEqual(len(results), 2)
+
+    def test_duplicate_url_updates_document(self):
+        first_id = self.index.index_document(
+            "https://example.com/page",
+            "Old Title",
+            "Old information about Jupiter."
+        )
+
+        second_id = self.index.index_document(
+            "https://example.com/page",
+            "New Title",
+            "New information about Saturn."
+        )
+
+        self.assertEqual(first_id, second_id)
+
+        count = self.index.db.execute(
+            "SELECT COUNT(*) FROM documents"
+        ).fetchone()[0]
+
+        self.assertEqual(count, 1)
+
+        self.assertEqual(
+            self.index.search("jupiter"),
+            []
+        )
+
+        results = self.index.search("saturn")
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "New Title")
+
+    def test_old_unused_terms_are_removed_after_update(self):
+        self.index.index_document(
+            "https://example.com/page",
+            "Old Jupiter",
+            "Jupiter information."
+        )
+
+        self.index.index_document(
+            "https://example.com/page",
+            "New Saturn",
+            "Saturn information."
+        )
+
+        terms = {
+            row["term"]
+            for row in self.index.db.execute(
+                "SELECT term FROM terms"
+            ).fetchall()
+        }
+
+        self.assertNotIn("jupiter", terms)
+        self.assertNotIn("old", terms)
+        self.assertIn("saturn", terms)
+        self.assertIn("new", terms)
+
+    def test_document_frequency(self):
+        self.index.index_document(
+            "https://example.com/one",
+            "Mars",
+            "Mars is red."
+        )
+
+        self.index.index_document(
+            "https://example.com/two",
+            "Mars",
+            "Mars is a planet."
+        )
+
+        row = self.index.db.execute(
+            "SELECT df FROM terms WHERE term = ?",
+            ("mars",)
+        ).fetchone()
+
+        self.assertEqual(row["df"], 2)
+
+    def test_title_match_ranks_higher(self):
+        self.index.index_document(
+            "https://example.com/title",
+            "Mars",
+            "Common words"
+        )
+
+        self.index.index_document(
+            "https://example.com/body",
+            "Other Topic",
+            "Mars common words"
+        )
+
+        results = self.index.search("mars")
+
+        self.assertEqual(len(results), 2)
+
+        self.assertEqual(
+            results[0]["url"],
+            "https://example.com/title"
+        )
+
+    def test_get_document_urls(self):
+        self.index.index_document(
+            "https://example.com/one",
+            "First",
+            "First document."
+        )
+
+        self.index.index_document(
+            "https://example.com/two",
+            "Second",
+            "Second document."
+        )
+
+        urls = self.index.get_document_urls()
+
+        self.assertEqual(len(urls), 2)
+        self.assertIn("https://example.com/one", urls)
+        self.assertIn("https://example.com/two", urls)
+
+    def test_empty_document_does_not_break_search(self):
+        self.index.index_document(
+            "https://example.com/empty",
+            "",
+            ""
+        )
+
+        self.index.index_document(
+            "https://example.com/mars",
+            "Mars",
+            "Mars is a planet."
+        )
+
+        results = self.index.search("mars")
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://example.com/mars"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
+    

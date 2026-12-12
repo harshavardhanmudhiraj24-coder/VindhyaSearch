@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Vindhya Search</title>
+
+<style>
+
+:root {
+    --navy: #173b70;
+    --blue: #24569a;
+    --orange: #e76f25;
+    --background: #f8fafc;
+    --text: #172033;
+    --muted: #64748b;
+    --border: #e2e8f0;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* HEADER */
+
+header {
+    height: 75px;
+    padding: 0 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: white;
+    border-bottom: 1px solid var(--border);
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: bold;
+    color: var(--navy);
+    letter-spacing: -0.8px;
+}
+
+.logo span {
+    color: var(--orange);
+}
+
+.tagline {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* MAIN */
+
+main {
+    width: 100%;
+    max-width: 900px;
+    margin: 105px auto 60px;
+    padding: 20px;
+    flex: 1;
+}
+
+.hero {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.hero h1 {
+    font-size: 52px;
+    color: var(--navy);
+    letter-spacing: -1.5px;
+    margin-bottom: 12px;
+}
+
+.hero h1 span {
+    color: var(--orange);
+}
+
+.hero p {
+    font-size: 16px;
+    color: var(--muted);
+}
+
+/* SEARCH */
+
+.search-box {
+    display: flex;
+    align-items: center;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 40px;
+    padding: 7px;
+    box-shadow: 0 6px 25px rgba(23,59,112,0.07);
+    transition: border 0.2s, box-shadow 0.2s;
+}
+
+.search-box:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 6px 28px rgba(23,59,112,0.13);
+}
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    padding: 15px 20px;
+    font-size: 16px;
+    background: transparent;
+    color: var(--text);
+}
+
+.search-box input::placeholder {
+    color: #94a3b8;
+}
+
+.clear-button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 21px;
+    padding: 8px 12px;
+    cursor: pointer;
+    display: none;
+}
+
+.search-box button[type="submit"] {
+    border: none;
+    background: var(--navy);
+    color: white;
+    padding: 14px 28px;
+    border-radius: 30px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.search-box button[type="submit"]:hover {
+    background: var(--blue);
+}
+
+.search-box button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* STATUS */
+
+#status {
+    margin: 30px 0 20px;
+    color: var(--muted);
+    font-size: 14px;
+    min-height: 20px;
+}
+
+.loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #cbd5e1;
+    border-top-color: var(--navy);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* RESULTS */
+
+#results {
+    margin-top: 20px;
+}
+
+.result {
+    background: white;
+    padding: 22px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    border: 1px solid var(--border);
+    transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.result:hover {
+    box-shadow: 0 5px 18px rgba(0,0,0,0.05);
+    transform: translateY(-2px);
+}
+
+.result h2 {
+    font-size: 19px;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.result h2 a {
+    color: #174b88;
+    text-decoration: none;
+}
+
+.result h2 a:hover {
+    text-decoration: underline;
+}
+
+.result-url {
+    color: #16804b;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    margin-bottom: 10px;
+}
+
+.result p {
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* EMPTY STATE */
+
+.empty-state {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 35px 20px;
+    text-align: center;
+}
+
+.empty-state h2 {
+    color: var(--navy);
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+.empty-state p {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* FOOTER */
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #94a3b8;
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+    background: white;
+}
+
+/* MOBILE */
+
+@media(max-width: 600px) {
+
+    header {
+        height: 65px;
+        padding: 0 18px;
+    }
+
+    .logo {
+        font-size: 22px;
+    }
+
+    .tagline {
+        display: none;
+    }
+
+    main {
+        margin-top: 65px;
+        padding: 18px;
+    }
+
+    .hero h1 {
+        font-size: 38px;
+    }
+
+    .hero p {
+        font-size: 14px;
+    }
+
+    .search-box {
+        padding: 5px;
+    }
+
+    .search-box input {
+        padding: 12px;
+        font-size: 14px;
+    }
+
+    .search-box button[type="submit"] {
+        padding: 12px 17px;
+        font-size: 14px;
+    }
+
+    .result {
+        padding: 17px;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+    <div class="logo">
+        Vindhya<span> Search</span>
+    </div>
+
+    <div class="tagline">
+        Independent Search Technology
+    </div>
+
+</header>
+
+<main>
+
+    <section class="hero">
+
+        <h1>
+            Search the <span>Web.</span>
+        </h1>
+
+        <p>
+            Discover information with Vindhya Search.
+        </p>
+
+    </section>
+
+    <form class="search-box" id="searchForm">
+
+        <input
+            type="search"
+            id="query"
+            placeholder="Search anything..."
+            maxlength="200"
+            autocomplete="off"
+            required
+            aria-label="Search the web"
+        >
+
+        <button
+            type="button"
+            class="clear-button"
+            id="clearButton"
+            aria-label="Clear search"
+        >
+            ×
+        </button>
+
+        <button type="submit" id="searchButton">
+            Search
+        </button>
+
+    </form>
+
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <section id="results"></section>
+
+</main>
+
+<footer>
+    Powered by Vindhya Search Engine
+</footer>
+
+<script>
+
+const API_URL = "http://127.0.0.1:8000";
+
+const form = document.getElementById("searchForm");
+const input = document.getElementById("query");
+const button = document.getElementById("searchButton");
+const clearButton = document.getElementById("clearButton");
+const statusBox = document.getElementById("status");
+const resultsBox = document.getElementById("results");
+
+
+function updateClearButton() {
+    clearButton.style.display =
+        input.value.length > 0 ? "block" : "none";
+}
+
+
+input.addEventListener("input", updateClearButton);
+
+
+clearButton.addEventListener("click", function() {
+
+    input.value = "";
+    updateClearButton();
+    input.focus();
+
+});
+
+
+function showEmptyState(title, description) {
+
+    const container = document.createElement("div");
+    container.className = "empty-state";
+
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = description;
+
+    container.appendChild(heading);
+    container.appendChild(paragraph);
+
+    resultsBox.appendChild(container);
+
+}
+
+
+function showResults(data) {
+
+    if (data.count === 0) {
+
+        showEmptyState(
+            "No results found",
+            "Try another search with different keywords."
+        );
+
+        return;
+
+    }
+
+    data.results.forEach(function(item) {
+
+        const card = document.createElement("article");
+        card.className = "result";
+
+        const heading = document.createElement("h2");
+        const link = document.createElement("a");
+
+        link.textContent = item.title || item.url;
+        link.href = item.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        heading.appendChild(link);
+
+        const url = document.createElement("div");
+        url.className = "result-url";
+        url.textContent = item.url;
+
+        const description = document.createElement("p");
+        description.textContent = item.snippet || "";
+
+        card.appendChild(heading);
+        card.appendChild(url);
+        card.appendChild(description);
+
+        resultsBox.appendChild(card);
+
+    });
+
+}
+
+
+form.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const query = input.value.trim();
+
+    if (!query) {
+        return;
+    }
+
+    resultsBox.innerHTML = "";
+
+    statusBox.innerHTML = `
+        <span class="loading">
+            <span class="spinner"></span>
+            Searching Vindhya...
+        </span>
+    `;
+
+    button.disabled = true;
+
+    try {
+
+        const response = await fetch(
+            API_URL + "/search?q=" +
+            encodeURIComponent(query) + "&limit=10"
+        );
+
+        if (!response.ok) {
+            throw new Error("Search request failed.");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.results) ||
+            typeof data.count !== "number") {
+            throw new Error("Invalid API response.");
+        }
+
+        statusBox.textContent =
+            data.count + " results found for \"" +
+            data.query + "\"";
+
+        showResults(data);
+
+    } catch (error) {
+
+        statusBox.textContent =
+            "Unable to connect to Vindhya Search.";
+
+        showEmptyState(
+            "Connection problem",
+            "Check that the Vindhya Search API server is running."
+        );
+
+    } finally {
+
+        button.disabled = false;
+
+    }
+
+});
+
+
+/* Keyboard shortcut: / */
+
+document.addEventListener("keydown", function(event) {
+
+    if (
+        event.key === "/" &&
+        document.activeElement !== input &&
+        !["INPUT", "TEXTAREA"].includes(
+            document.activeElement.tagName
+        )
+    ) {
+
+        event.preventDefault();
+        input.focus();
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

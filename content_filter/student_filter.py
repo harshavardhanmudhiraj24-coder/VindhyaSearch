@@ -11,22 +11,25 @@ class FilterDecision(str, Enum):
 
 class StudentContentFilter:
 
-    MIN_TEXT_LENGTH = 80
+    MIN_TEXT_LENGTH = 60
 
     EDUCATIONAL_TERMS = {
-        "education", "educational", "learning", "learn",
-        "study", "studies", "research", "science",
-        "scientific", "mathematics", "maths", "physics",
-        "chemistry", "biology", "technology", "engineering",
-        "computer science", "programming", "history",
-        "geography", "economics", "constitution", "government",
-        "law", "environment", "climate", "agriculture",
-        "astronomy", "space exploration", "literature",
+        "science", "scientific", "physics", "chemistry", "biology",
+        "mathematics", "maths", "engineering", "technology",
+        "programming", "computer science", "astronomy",
+        "space exploration", "planet", "planets", "solar system",
+        "history", "historical", "geography", "geographical",
+        "economics", "constitution", "government", "law",
+        "environment", "climate", "agriculture", "literature",
         "language", "culture", "heritage", "current affairs",
-        "public policy", "public services", "encyclopedia",
-        "reference", "university", "college", "school",
-        "academic", "knowledge", "discovery", "innovation",
-        "planet", "planets", "solar system",
+        "public policy", "public services", "education",
+        "educational", "learning", "learn", "study", "studies",
+        "research", "academic", "knowledge", "university",
+        "college", "school", "discovery", "innovation",
+        "india", "indian", "civilization", "civilisation",
+        "geology", "medicine", "health", "statistics",
+        "international relations", "political science",
+        "natural resources", "social science",
     }
 
     UNSUITABLE_PATTERNS = [
@@ -37,7 +40,7 @@ class StudentContentFilter:
         r"\bbetting odds\b",
         r"\bslot machine games\b",
         r"\bcelebrity gossip\b",
-        r"\bcelebrity rumours\b",
+        r"\bcelebrity rumours?\b",
         r"\bwatch movies online\b",
         r"\bfree movie streaming\b",
         r"\bstream full movies\b",
@@ -53,6 +56,7 @@ class StudentContentFilter:
         r"\bsnapchat login\b",
         r"\btiktok login\b",
         r"\bfacebook login\b",
+        r"\bonline entertainment\b",
     ]
 
     EDUCATIONAL_PATTERNS = [
@@ -69,6 +73,13 @@ class StudentContentFilter:
         r"\beducational resources\b",
         r"\breference material\b",
         r"\bknowledge base\b",
+        r"\bhistory of\b",
+        r"\bgeography of\b",
+        r"\bhow does\b",
+        r"\bwhat is\b",
+        r"\bwhat are\b",
+        r"\bgovernment of\b",
+        r"\bconstitution of\b",
     ]
 
     def __init__(self):
@@ -107,6 +118,21 @@ class StudentContentFilter:
 
         return re.sub(r"\s+", " ", str(value)).strip()
 
+    def _educational_matches(self, text):
+        return [
+            term
+            for term, pattern in self._educational_term_patterns
+            if pattern.search(text)
+        ]
+
+    @staticmethod
+    def _pattern_matches(text, patterns):
+        return [
+            pattern.pattern
+            for pattern in patterns
+            if pattern.search(text)
+        ]
+
     def classify(
         self,
         title="",
@@ -122,96 +148,128 @@ class StudentContentFilter:
         metadata_text = " ".join([
             title_text,
             description_text,
-            headings_text
+            headings_text,
         ])
 
-        full_text = " ".join([
-            metadata_text,
-            body_text
-        ])
+        metadata_lower = metadata_text.casefold()
+        body_lower = body_text.casefold()
+        full_lower = (metadata_text + " " + body_text).casefold()
 
-        normalized_text = full_text.casefold()
-
-        educational_matches = [
-            term
-            for term, pattern in self._educational_term_patterns
-            if pattern.search(normalized_text)
-        ]
-
-        educational_pattern_matches = [
-            pattern.pattern
-            for pattern in self._educational_patterns
-            if pattern.search(normalized_text)
-        ]
-
-        metadata_educational_matches = [
-            term
-            for term, pattern in self._educational_term_patterns
-            if pattern.search(metadata_text)
-        ]
-
-        metadata_educational_patterns = [
-            pattern.pattern
-            for pattern in self._educational_patterns
-            if pattern.search(metadata_text)
-        ]
-
-        has_strong_metadata_context = (
-            len(metadata_educational_matches) >= 2
-            or bool(metadata_educational_patterns)
+        unsuitable_metadata = self._pattern_matches(
+            metadata_lower,
+            self._unsuitable_patterns,
         )
 
-        has_educational_context = (
-            len(educational_matches) >= 2
-            or bool(educational_pattern_matches)
-            or has_strong_metadata_context
+        unsuitable_body = self._pattern_matches(
+            body_lower,
+            self._unsuitable_patterns,
         )
 
-        unsuitable_matches = [
-            pattern.pattern
-            for pattern in self._unsuitable_patterns
-            if pattern.search(metadata_text)
-        ]
+        metadata_terms = self._educational_matches(metadata_lower)
+        body_terms = self._educational_matches(body_lower)
 
-        if unsuitable_matches and not has_educational_context:
+        educational_phrases = self._pattern_matches(
+            full_lower,
+            self._educational_patterns,
+        )
+
+        metadata_phrases = self._pattern_matches(
+            metadata_lower,
+            self._educational_patterns,
+        )
+
+        if unsuitable_metadata:
             return {
                 "decision": FilterDecision.REJECT.value,
-                "reason": "Page metadata indicates a clearly unsuitable purpose.",
-                "matched_terms": unsuitable_matches
+                "reason": (
+                    "Page title, description or headings indicate "
+                    "an unsuitable purpose."
+                ),
+                "matched_terms": unsuitable_metadata,
             }
 
-        if has_educational_context:
+        if unsuitable_body:
+            return {
+                "decision": FilterDecision.REVIEW.value,
+                "reason": (
+                    "Potentially unsuitable material appears in the "
+                    "main content and requires further review."
+                ),
+                "matched_terms": unsuitable_body,
+            }
+
+        strong_title_signal = bool(
+            self._educational_matches(title_text.casefold())
+            or self._pattern_matches(
+                title_text.casefold(),
+                self._educational_patterns,
+            )
+        )
+
+        strong_heading_signal = bool(
+            self._educational_matches(headings_text.casefold())
+            or self._pattern_matches(
+                headings_text.casefold(),
+                self._educational_patterns,
+            )
+        )
+
+        meaningful_body_signal = (
+            len(body_text) >= self.MIN_TEXT_LENGTH
+            and (
+                len(body_terms) >= 2
+                or bool(
+                    self._pattern_matches(
+                        body_lower,
+                        self._educational_patterns,
+                    )
+                )
+            )
+        )
+
+        educational_context = (
+            meaningful_body_signal
+            and (
+                strong_title_signal
+                or strong_heading_signal
+                or bool(metadata_phrases)
+                or len(metadata_terms) >= 2
+                or len(body_terms) >= 4
+            )
+        )
+
+        if educational_context:
             return {
                 "decision": FilterDecision.ACCEPT.value,
-                "reason": "Educational or knowledge-focused content detected.",
-                "matched_terms": (
-                    educational_matches
-                    + educational_pattern_matches
-                )
+                "reason": (
+                    "Educational relevance is supported by page "
+                    "metadata and meaningful main content."
+                ),
+                "matched_terms": sorted(
+                    set(
+                        metadata_terms
+                        + body_terms
+                        + educational_phrases
+                    )
+                ),
             }
 
         if len(body_text) < self.MIN_TEXT_LENGTH:
             return {
                 "decision": FilterDecision.REVIEW.value,
-                "reason": "Insufficient page text for reliable classification.",
-                "matched_terms": []
-            }
-
-        body_unsuitable_matches = [
-            pattern.pattern
-            for pattern in self._unsuitable_patterns
-            if pattern.search(body_text)
-        ]
-
-        if body_unsuitable_matches:
-            return {
-                "decision": FilterDecision.REVIEW.value,
-                "reason": "Potentially unsuitable content requires further review.",
-                "matched_terms": body_unsuitable_matches
+                "reason": (
+                    "Insufficient main content for reliable "
+                    "classification."
+                ),
+                "matched_terms": [],
             }
 
         return {
             "decision": FilterDecision.REVIEW.value,
-            "reason": "The page's educational relevance is uncertain.",
-            "matched_terms": []
+            "reason": (
+                "Clear educational relevance could not be established."
+            ),
+            "matched_terms": sorted(
+                set(metadata_terms + body_terms + educational_phrases)
+            ),
         }

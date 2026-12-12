@@ -32,3 +32,9 @@ Thumbs.db
 # Backup files
 *.backup
 *.before-bm25
+*.before_merge.*
+*.backup.*
+
+# Local seed data
+data/seeds.txt
+data/student_seeds.txt

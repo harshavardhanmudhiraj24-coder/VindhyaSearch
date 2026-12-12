@@ -1,3 +1,4 @@
+
 import unittest
 
 from parser.html_parser import HTMLParser
@@ -20,12 +21,65 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
+        result = self.parser.parse(html, "https://example.com")
+        self.assertEqual(result["title"], "Vindhya Search")
+
+    def test_extract_description(self):
+        html = """
+        <html>
+            <head>
+                <meta name="description"
+                      content="Educational resources for students.">
+            </head>
+            <body>
+                <p>Learn science and technology.</p>
+            </body>
+        </html>
+        """
+
+        result = self.parser.parse(html, "https://example.com")
+
+        self.assertEqual(
+            result["description"],
+            "Educational resources for students."
         )
 
-        self.assertEqual(result["title"], "Vindhya Search")
+    def test_extract_open_graph_description(self):
+        html = """
+        <html>
+            <head>
+                <meta property="og:description"
+                      content="Research and learning resources.">
+            </head>
+            <body>
+                <p>Explore knowledge.</p>
+            </body>
+        </html>
+        """
+
+        result = self.parser.parse(html, "https://example.com")
+
+        self.assertEqual(
+            result["description"],
+            "Research and learning resources."
+        )
+
+    def test_extract_headings(self):
+        html = """
+        <html>
+            <body>
+                <h1>Science</h1>
+                <h2>Physics</h2>
+                <h3>Motion and Force</h3>
+            </body>
+        </html>
+        """
+
+        result = self.parser.parse(html, "https://example.com")
+
+        self.assertIn("Science", result["headings"])
+        self.assertIn("Physics", result["headings"])
+        self.assertIn("Motion and Force", result["headings"])
 
     def test_extract_body_text(self):
         html = """
@@ -37,10 +91,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertIn("Welcome", result["body"])
         self.assertIn(
@@ -65,13 +116,9 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertIn("Visible content", result["body"])
-
         self.assertNotIn("Header text", result["body"])
         self.assertNotIn("Navigation text", result["body"])
         self.assertNotIn("Footer text", result["body"])
@@ -82,17 +129,12 @@ class TestHTMLParser(unittest.TestCase):
         html = """
         <html>
             <body>
-                <a href="https://example.org/page">
-                    External
-                </a>
+                <a href="https://example.org/page">External</a>
             </body>
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertIn(
             "https://example.org/page",
@@ -109,10 +151,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com/"
-        )
+        result = self.parser.parse(html, "https://example.com/")
 
         self.assertEqual(
             result["links"],
@@ -131,10 +170,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertEqual(
             result["links"],
@@ -152,10 +188,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertEqual(
             result["links"],
@@ -174,10 +207,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertEqual(result["links"], [])
 
@@ -194,10 +224,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = parser.parse(html, "https://example.com")
 
         self.assertEqual(len(result["links"]), 2)
 
@@ -212,10 +239,7 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = parser.parse(html, "https://example.com")
 
         self.assertEqual(result["links"], [])
 
@@ -227,29 +251,18 @@ class TestHTMLParser(unittest.TestCase):
         </html>
         """
 
-        result = self.parser.parse(
-            html,
-            "https://example.com"
-        )
+        result = self.parser.parse(html, "https://example.com")
 
         self.assertEqual(result["title"], "Bytes Test")
         self.assertIn("Byte content", result["body"])
 
     def test_invalid_html_input(self):
-        invalid_inputs = [
-            None,
-            123,
-            [],
-            {}
-        ]
+        invalid_inputs = [None, 123, [], {}]
 
         for html in invalid_inputs:
             with self.subTest(html=html):
                 with self.assertRaises(ValueError):
-                    self.parser.parse(
-                        html,
-                        "https://example.com"
-                    )
+                    self.parser.parse(html, "https://example.com")
 
     def test_invalid_base_url(self):
         invalid_urls = [
@@ -269,11 +282,7 @@ class TestHTMLParser(unittest.TestCase):
                     )
 
     def test_invalid_max_links(self):
-        invalid_values = [
-            -1,
-            "invalid",
-            None
-        ]
+        invalid_values = [-1, "invalid", None]
 
         for value in invalid_values:
             with self.subTest(value=value):
@@ -281,14 +290,13 @@ class TestHTMLParser(unittest.TestCase):
                     HTMLParser(max_links=value)
 
     def test_empty_html(self):
-        result = self.parser.parse(
-            "",
-            "https://example.com"
-        )
+        result = self.parser.parse("", "https://example.com")
 
         self.assertEqual(result["title"], "")
         self.assertEqual(result["body"], "")
         self.assertEqual(result["links"], [])
+        self.assertEqual(result["description"], "")
+        self.assertEqual(result["headings"], [])
 
 
 if __name__ == "__main__":

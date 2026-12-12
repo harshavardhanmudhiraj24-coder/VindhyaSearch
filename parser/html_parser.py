@@ -1,3 +1,4 @@
+
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urldefrag, urlsplit
 
@@ -34,6 +35,39 @@ class HTMLParser:
         except (TypeError, ValueError):
             return False
 
+    @staticmethod
+    def _extract_description(soup):
+
+        for meta in soup.find_all("meta"):
+            name = (
+                meta.get("name")
+                or meta.get("property")
+                or ""
+            ).strip().lower()
+
+            if name in ("description", "og:description"):
+                content = meta.get("content", "").strip()
+
+                if content:
+                    return content
+
+        return ""
+
+    @staticmethod
+    def _extract_headings(soup):
+
+        headings = []
+
+        for element in soup.find_all(
+            ["h1", "h2", "h3", "h4", "h5", "h6"]
+        ):
+            text = element.get_text(" ", strip=True)
+
+            if text:
+                headings.append(text)
+
+        return headings
+
     def parse(self, html, base_url):
 
         if isinstance(html, bytes):
@@ -52,6 +86,12 @@ class HTMLParser:
         if soup.title:
             title = soup.title.get_text(" ", strip=True)
 
+        description = self._extract_description(soup)
+
+        headings = self._extract_headings(soup)
+
+        # Remove elements that usually do not contain
+        # useful main-page text.
         for element in soup([
             "script",
             "style",
@@ -98,6 +138,8 @@ class HTMLParser:
 
         return {
             "title": title,
+            "description": description,
+            "headings": headings,
             "body": body,
             "links": links
         }

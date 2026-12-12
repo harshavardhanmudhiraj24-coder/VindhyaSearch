@@ -1,10 +1,15 @@
+
 import tempfile
 import unittest
 
 from pathlib import Path
 from unittest.mock import patch
 
-from crawler.worker import VindhyaCrawler
+from crawler.worker import (
+    VindhyaCrawler,
+    AllowlistDenied
+)
+from crawler.allowlist import DomainAllowlist
 from crawler.fetcher import FetchError
 
 
@@ -19,6 +24,7 @@ class TestVindhyaCrawler(unittest.TestCase):
         self.crawler = VindhyaCrawler(
             db_path=str(self.base_path / "index.db"),
             frontier_path=str(self.base_path / "frontier.db"),
+            moderation_path=str(self.base_path / "moderation.db"),
             max_depth=2,
             minimum_delay=1.0
         )
@@ -68,7 +74,12 @@ class TestVindhyaCrawler(unittest.TestCase):
             </head>
             <body>
                 <h1>Mars</h1>
-                <p>Mars is a planet in our solar system.</p>
+                <p>
+                    Mars is a planet in our solar system.
+                    It is an important subject in astronomy
+                    and space exploration. Scientists study
+                    Mars to understand other planets.
+                </p>
                 <a href="/space">Space</a>
             </body>
         </html>
@@ -96,6 +107,7 @@ class TestVindhyaCrawler(unittest.TestCase):
 
         self.assertEqual(report["processed"], 1)
         self.assertEqual(report["indexed"], 1)
+        self.assertEqual(report["accepted"], 1)
         self.assertEqual(report["failed"], 0)
 
         results = self.crawler.index.search("Mars")
@@ -280,6 +292,356 @@ class TestVindhyaCrawler(unittest.TestCase):
         self.assertIn(
             "example.com",
             report["capped_domains"]
+        )
+
+    # STUDENT ALLOWLIST TESTS
+
+    def enable_student_allowlist(self):
+
+        self.crawler.allowlist = DomainAllowlist([
+            "https://example.com/"
+        ])
+
+    def test_approved_seed_is_allowed(self):
+
+        self.enable_student_allowlist()
+
+        added = self.crawler.add_seed(
+            "https://example.com/science"
+        )
+
+        self.assertTrue(added)
+
+    def test_unapproved_seed_is_rejected(self):
+
+        self.enable_student_allowlist()
+
+        with self.assertRaises(ValueError):
+            self.crawler.add_seed(
+                "https://youtube.com/"
+            )
+
+    def test_external_discovered_link_is_blocked(self):
+
+        self.enable_student_allowlist()
+
+        html = """
+        <html>
+            <head><title>Science</title></head>
+            <body>
+                <p>
+                    Science education and research.
+                    Students learn about scientific discoveries.
+                </p>
+                <a href="https://youtube.com/">External video</a>
+                <a href="/science">Approved science page</a>
+            </body>
+        </html>
+        """
+
+        def fetch_with_external_link(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": url,
+                "body": html
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=fetch_with_external_link
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["indexed"], 1)
+        self.assertEqual(
+            report["disallowed_links_skipped"],
+            1
+        )
+
+        self.assertIsNone(
+            self.crawler.frontier.get_status(
+                "https://youtube.com/"
+            )
+        )
+
+        self.assertIsNotNone(
+            self.crawler.frontier.get_status(
+                "https://example.com/science"
+            )
+        )
+
+    def test_redirect_to_unapproved_domain_is_blocked(self):
+
+        self.enable_student_allowlist()
+
+        def redirect_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+                before_request("https://youtube.com/")
+
+            return {
+                "url": url,
+                "body": self.html_page()
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=redirect_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["allowlist_skipped"], 1)
+        self.assertEqual(report["indexed"], 0)
+        self.assertEqual(report["failed"], 0)
+
+        self.assertEqual(
+            self.crawler.frontier.get_status(
+                self.url
+            )["status"],
+            "done"
+        )
+
+    def test_unapproved_final_url_is_blocked(self):
+
+        self.enable_student_allowlist()
+
+        def external_final_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": "https://youtube.com/",
+                "body": self.html_page()
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=external_final_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["allowlist_skipped"], 1)
+        self.assertEqual(report["indexed"], 0)
+
+        self.assertEqual(
+            self.crawler.index.search("Mars"),
+            []
+        )
+
+    # STUDENT CONTENT FILTER INTEGRATION TESTS
+
+    def test_rejected_page_is_not_indexed(self):
+
+        html = """
+        <html>
+            <head>
+                <title>Online Casino Games</title>
+                <meta name="description"
+                      content="Play casino games and online betting.">
+            </head>
+            <body>
+                <p>
+                    This page provides information about games,
+                    account registration, payment options and
+                    casino services for visitors.
+                </p>
+            </body>
+        </html>
+        """
+
+        def rejected_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": url,
+                "body": html
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=rejected_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["rejected"], 1)
+        self.assertEqual(report["indexed"], 0)
+
+        self.assertEqual(
+            self.crawler.index.search("casino"),
+            []
+        )
+
+        record = self.crawler.moderation.get_record(
+            self.url
+        )
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["decision"], "REJECT")
+
+        self.assertEqual(
+            self.crawler.frontier.get_status(
+                self.url
+            )["status"],
+            "done"
+        )
+
+    def test_review_page_is_not_indexed(self):
+
+        html = """
+        <html>
+            <head>
+                <title>Latest Updates</title>
+            </head>
+            <body>
+                <p>
+                    Here are some updates and information for visitors.
+                    Read the latest posts and explore the website.
+                </p>
+            </body>
+        </html>
+        """
+
+        def review_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": url,
+                "body": html
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=review_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["review"], 1)
+        self.assertEqual(report["indexed"], 0)
+
+        record = self.crawler.moderation.get_record(
+            self.url
+        )
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["decision"], "REVIEW")
+
+        self.assertEqual(
+            self.crawler.frontier.get_status(
+                self.url
+            )["status"],
+            "done"
+        )
+
+    def test_rejected_page_still_discovers_approved_links(self):
+
+        self.enable_student_allowlist()
+
+        html = """
+        <html>
+            <head>
+                <title>Online Casino Games</title>
+                <meta name="description"
+                      content="Play casino games and online betting.">
+            </head>
+            <body>
+                <p>
+                    This page provides information about games,
+                    account registration, payment options and
+                    casino services for visitors.
+                </p>
+                <a href="/science">Science page</a>
+            </body>
+        </html>
+        """
+
+        def rejected_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": url,
+                "body": html
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=rejected_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["rejected"], 1)
+
+        self.assertIsNotNone(
+            self.crawler.frontier.get_status(
+                "https://example.com/science"
+            )
+        )
+
+    def test_review_page_still_discovers_approved_links(self):
+
+        self.enable_student_allowlist()
+
+        html = """
+        <html>
+            <head>
+                <title>Latest Updates</title>
+            </head>
+            <body>
+                <p>
+                    Here are some updates and information for visitors.
+                    Read the latest posts and explore the website.
+                </p>
+                <a href="/science">Science page</a>
+            </body>
+        </html>
+        """
+
+        def review_fetch(url, before_request=None):
+
+            if before_request:
+                before_request(url)
+
+            return {
+                "url": url,
+                "body": html
+            }
+
+        with patch.object(
+            self.crawler.fetcher,
+            "fetch",
+            side_effect=review_fetch
+        ):
+
+            report = self.crawler.run(max_pages=1)
+
+        self.assertEqual(report["review"], 1)
+
+        self.assertIsNotNone(
+            self.crawler.frontier.get_status(
+                "https://example.com/science"
+            )
         )
 
 

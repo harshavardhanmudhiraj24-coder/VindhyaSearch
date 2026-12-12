@@ -1,568 +1,816 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Vindhya Search by Vindhya Technologies. Independent search technology.">
+<meta name="theme-color" content="#0b1a18">
 <title>Vindhya Search</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
 <style>
-
 :root {
-    --navy: #173b70;
-    --blue: #24569a;
-    --orange: #e76f25;
-    --background: #f8fafc;
-    --text: #172033;
-    --muted: #64748b;
-    --border: #e2e8f0;
+ --bg:#0b1a18;--bg2:#10302a;--ink:#f3efe4;--mute:#9fb2ab;
+ --card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);
+ --sun:#f5a524;--sun2:#ff6b3d;--leaf:#4fd1a1;
+ --ridge1:#143a32;--ridge2:#0f2d27;--ridge3:#0a201c;
+ --glow:rgba(245,165,36,.35);--shadow:0 18px 50px rgba(0,0,0,.35);
 }
-
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+:root[data-theme="light"] {
+ --bg:#fbf1dc;--bg2:#ffd9a0;--ink:#1d2b27;--mute:#5d6e66;
+ --card:rgba(255,255,255,.72);--line:rgba(29,43,39,.16);
+ --sun:#e07a00;--sun2:#d6452a;--leaf:#12805c;
+ --ridge1:#8fb59a;--ridge2:#5f9a80;--ridge3:#3f7a64;
+ --glow:rgba(255,160,40,.35);--shadow:0 18px 50px rgba(120,70,10,.18);
 }
-
-body {
-    font-family: Arial, sans-serif;
-    background: var(--background);
-    color: var(--text);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%;scroll-behavior:smooth}
+body{
+ font-family:Inter,system-ui,sans-serif;color:var(--ink);
+ background:linear-gradient(180deg,var(--bg),var(--bg2)) fixed;
+ overflow-x:hidden;transition:background .3s,color .3s;
 }
+button,input{font:inherit}
+button{cursor:pointer;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
 
-/* HEADER */
-
-header {
-    height: 75px;
-    padding: 0 7%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: white;
-    border-bottom: 1px solid var(--border);
+.scene{position:fixed;inset:auto 0 0;height:46vh;pointer-events:none;z-index:0}
+.scene svg{position:absolute;bottom:0;width:100%;height:100%}
+.sun{
+ position:fixed;left:50%;bottom:22vh;width:min(520px,80vw);
+ aspect-ratio:1;transform:translateX(-50%);
+ background:radial-gradient(circle,var(--glow),transparent 65%);
+ z-index:0;pointer-events:none;animation:breathe 7s ease-in-out infinite;
 }
+@keyframes breathe{50%{transform:translateX(-50%) scale(1.08);opacity:.8}}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none}
 
-.logo {
-    font-size: 25px;
-    font-weight: bold;
-    color: var(--navy);
-    letter-spacing: -0.8px;
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+header{
+ display:flex;justify-content:space-between;align-items:center;
+ padding:18px clamp(16px,4vw,40px);
 }
-
-.logo span {
-    color: var(--orange);
+nav,.tools{display:flex;gap:8px;align-items:center}
+nav a,.chip{
+ padding:8px 14px;border-radius:999px;font-size:14px;color:var(--mute);
 }
-
-.tagline {
-    color: var(--muted);
-    font-size: 13px;
+nav a:hover,.chip:hover{background:var(--card);color:var(--ink)}
+.icon{
+ width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+ border:1px solid var(--line);background:var(--card);backdrop-filter:blur(10px);
 }
+.icon:hover{border-color:var(--sun)}
+.icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* MAIN */
-
-main {
-    width: 100%;
-    max-width: 900px;
-    margin: 105px auto 60px;
-    padding: 20px;
-    flex: 1;
+main{width:100%;flex:1;padding:30px 18px 70px}
+.home-view{
+ min-height:68vh;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;text-align:center;padding:20px 0 50px;
 }
-
-.hero {
-    text-align: center;
-    margin-bottom: 35px;
+.logo{
+ display:flex;align-items:center;gap:14px;
+ font-family:"Bricolage Grotesque",Inter,sans-serif;
+ font-size:clamp(46px,9vw,92px);font-weight:800;
+ letter-spacing:-.04em;line-height:1;
+ animation:rise .8s ease both;
 }
-
-.hero h1 {
-    font-size: 52px;
-    color: var(--navy);
-    letter-spacing: -1.5px;
-    margin-bottom: 12px;
+.logo svg{width:.9em;height:.9em;filter:drop-shadow(0 6px 18px var(--glow))}
+.logo span{
+ background:linear-gradient(100deg,var(--ink) 30%,var(--sun));
+ -webkit-background-clip:text;background-clip:text;color:transparent;
 }
+.logo small{font-size:.3em;font-weight:500;letter-spacing:0;color:var(--mute);align-self:flex-end;margin-bottom:.5em}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+.tag{margin:14px 0 28px;color:var(--mute);font-size:clamp(14px,2vw,17px)}
 
-.hero h1 span {
-    color: var(--orange);
+.sw{position:relative;width:min(720px,100%)}
+.tabs{display:flex;justify-content:center;gap:4px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:7px 15px;border-radius:999px;font-size:14px;color:var(--mute);border:1px solid transparent;background:transparent}
+.tab[aria-selected="true"]{color:var(--ink);background:var(--card);border-color:var(--line)}
+.tab:disabled{opacity:.5;cursor:not-allowed}
+.box{
+ display:flex;align-items:center;gap:6px;padding:8px 10px 8px 20px;
+ border-radius:999px;background:var(--card);border:1px solid var(--line);
+ backdrop-filter:blur(18px);box-shadow:var(--shadow);transition:.25s;
 }
-
-.hero p {
-    font-size: 16px;
-    color: var(--muted);
+.box:focus-within{border-color:var(--sun);box-shadow:0 0 0 4px var(--glow),var(--shadow)}
+.box>svg{width:20px;height:20px;stroke:var(--mute);fill:none;stroke-width:2;flex:none}
+.box input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:18px;padding:12px 4px}
+.box input::placeholder{color:var(--mute)}
+kbd{font:12px Inter;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--mute)}
+.go{
+ background:linear-gradient(135deg,var(--sun),var(--sun2));color:#1b0f00;
+ font-weight:600;border-radius:999px;padding:12px 24px;border:0;transition:.2s;
 }
+.go:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.go:disabled{opacity:.6;cursor:wait}
+#mic.listening{color:var(--sun2);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px var(--glow)}}
 
-/* SEARCH */
-
-.search-box {
-    display: flex;
-    align-items: center;
-    background: white;
-    border: 1px solid #cbd5e1;
-    border-radius: 40px;
-    padding: 7px;
-    box-shadow: 0 6px 25px rgba(23,59,112,0.07);
-    transition: border 0.2s, box-shadow 0.2s;
+.sug{
+ position:absolute;top:calc(100% + 10px);left:0;right:0;text-align:left;
+ border-radius:20px;overflow:hidden;background:var(--bg);
+ border:1px solid var(--line);box-shadow:var(--shadow);display:none;z-index:5;
 }
+:root[data-theme="light"] .sug{background:#fffaf0}
+.sug.open{display:block}
+.sug button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 20px;text-align:left;font-size:15px;border:0;background:transparent}
+.sug button:hover{background:var(--card)}
+.sug .hd{padding:12px 20px 6px;font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
+.sug .hd button{width:auto;padding:0;color:var(--sun)}
+.search-hint{margin-top:22px;color:var(--mute);font-size:12px}
 
-.search-box:focus-within {
-    border-color: var(--blue);
-    box-shadow: 0 6px 28px rgba(23,59,112,0.13);
+.actions{display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+.btn2{padding:11px 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;transition:.2s}
+.btn2:hover{border-color:var(--sun);transform:translateY(-1px)}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:12px;width:min(640px,100%);margin-top:30px}
+.q{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border-radius:16px;font-size:13px;color:var(--mute)}
+.q:hover{background:var(--card);color:var(--ink)}
+.q i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:20px;background:var(--card);border:1px solid var(--line)}
+.trend{margin-top:25px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:720px;font-size:13px;color:var(--mute);align-items:center}
+.trend button{padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.trend button:hover{background:var(--card);border-color:var(--sun)}
+
+.results-view{display:none;width:min(900px,100%);margin:25px auto 70px}
+.results-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.results-brand{font-family:"Bricolage Grotesque",sans-serif;font-size:25px;font-weight:800}
+.results-brand span{color:var(--sun)}
+.results-search{width:min(100%,650px)}
+.results-search .box{padding:5px 8px 5px 16px}
+.results-search .box input{font-size:16px}
+.results-info{color:var(--mute);font-size:13px;margin:18px 0 28px;min-height:18px}
+.result{max-width:700px;margin-bottom:24px}
+.result-url{color:var(--mute);font-size:13px;overflow-wrap:anywhere;margin-bottom:7px}
+.result h2{font-size:20px;line-height:1.4;font-weight:500;margin-bottom:5px}
+.result h2 a{color:var(--leaf)}
+.result h2 a:hover{text-decoration:underline}
+.result p{color:var(--mute);font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.result-divider{max-width:700px;height:1px;background:var(--line);margin:20px 0}
+.empty-state{max-width:700px;padding:30px 22px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.empty-state h2{font-size:19px;margin-bottom:9px}
+.empty-state p{color:var(--mute);line-height:1.6;font-size:14px}
+.status{min-height:22px;color:var(--mute);font-size:13px;margin-top:14px}
+.loading{display:inline-flex;align-items:center;gap:11px}
+.spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--sun);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+footer{
+ position:relative;z-index:1;padding:17px clamp(16px,4vw,40px);
+ display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+ align-items:center;font-size:12px;color:var(--mute);
+ background:color-mix(in srgb,var(--bg) 75%,transparent);
+ backdrop-filter:blur(14px);border-top:1px solid var(--line);
 }
+footer b{font-family:"Bricolage Grotesque",sans-serif;font-size:15px;color:var(--ink)}
+footer .links{display:flex;gap:16px;flex-wrap:wrap}
+.badge{color:var(--leaf)}
 
-.search-box input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    padding: 15px 20px;
-    font-size: 16px;
-    background: transparent;
-    color: var(--text);
+dialog{margin:auto;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);padding:0;width:min(420px,92vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(4px)}
+dialog form{padding:24px;display:grid;gap:18px}
+dialog h2{font-family:"Bricolage Grotesque",sans-serif;font-size:24px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:14px}
+.setting-row small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
+.switch{width:44px;height:25px;accent-color:var(--sun)}
+.toast{position:fixed;left:50%;bottom:80px;transform:translate(-50%,20px);padding:10px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:13px;opacity:0;transition:.25s;z-index:20;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:640px){
+ nav{display:none}
+ .scene{height:34vh}
+ .home-view{min-height:65vh}
+ .box{padding-left:13px}
+ .box input{font-size:15px}
+ kbd{display:none}
+ .go{padding:12px 16px}
+ .results-toolbar{align-items:stretch}
+ .results-search{width:100%;order:2}
+ .results-brand{order:1}
+ .result h2{font-size:18px}
+ footer{justify-content:center;text-align:center}
+ footer .links{justify-content:center}
 }
-
-.search-box input::placeholder {
-    color: #94a3b8;
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
-
-.clear-button {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 21px;
-    padding: 8px 12px;
-    cursor: pointer;
-    display: none;
-}
-
-.search-box button[type="submit"] {
-    border: none;
-    background: var(--navy);
-    color: white;
-    padding: 14px 28px;
-    border-radius: 30px;
-    font-size: 15px;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.search-box button[type="submit"]:hover {
-    background: var(--blue);
-}
-
-.search-box button:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
-
-/* STATUS */
-
-#status {
-    margin: 30px 0 20px;
-    color: var(--muted);
-    font-size: 14px;
-    min-height: 20px;
-}
-
-.loading {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid #cbd5e1;
-    border-top-color: var(--navy);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-/* RESULTS */
-
-#results {
-    margin-top: 20px;
-}
-
-.result {
-    background: white;
-    padding: 22px;
-    border-radius: 12px;
-    margin-bottom: 15px;
-    border: 1px solid var(--border);
-    transition: box-shadow 0.2s, transform 0.2s;
-}
-
-.result:hover {
-    box-shadow: 0 5px 18px rgba(0,0,0,0.05);
-    transform: translateY(-2px);
-}
-
-.result h2 {
-    font-size: 19px;
-    margin-bottom: 8px;
-    font-weight: 600;
-}
-
-.result h2 a {
-    color: #174b88;
-    text-decoration: none;
-}
-
-.result h2 a:hover {
-    text-decoration: underline;
-}
-
-.result-url {
-    color: #16804b;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-    margin-bottom: 10px;
-}
-
-.result p {
-    color: #475569;
-    font-size: 14px;
-    line-height: 1.7;
-}
-
-/* EMPTY STATE */
-
-.empty-state {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 35px 20px;
-    text-align: center;
-}
-
-.empty-state h2 {
-    color: var(--navy);
-    font-size: 20px;
-    margin-bottom: 10px;
-}
-
-.empty-state p {
-    color: var(--muted);
-    font-size: 14px;
-}
-
-/* FOOTER */
-
-footer {
-    text-align: center;
-    padding: 25px;
-    color: #94a3b8;
-    font-size: 13px;
-    border-top: 1px solid var(--border);
-    background: white;
-}
-
-/* MOBILE */
-
-@media(max-width: 600px) {
-
-    header {
-        height: 65px;
-        padding: 0 18px;
-    }
-
-    .logo {
-        font-size: 22px;
-    }
-
-    .tagline {
-        display: none;
-    }
-
-    main {
-        margin-top: 65px;
-        padding: 18px;
-    }
-
-    .hero h1 {
-        font-size: 38px;
-    }
-
-    .hero p {
-        font-size: 14px;
-    }
-
-    .search-box {
-        padding: 5px;
-    }
-
-    .search-box input {
-        padding: 12px;
-        font-size: 14px;
-    }
-
-    .search-box button[type="submit"] {
-        padding: 12px 17px;
-        font-size: 14px;
-    }
-
-    .result {
-        padding: 17px;
-    }
-
-}
-
 </style>
 </head>
 
 <body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="sun" aria-hidden="true"></div>
+<div class="scene" aria-hidden="true">
+<svg viewBox="0 0 1440 400" preserveAspectRatio="none">
+<path fill="var(--ridge1)" d="M0 230 140 150 260 210 420 90 560 190 720 70 880 200 1030 110 1190 210 1320 140 1440 200V400H0Z"/>
+<path fill="var(--ridge2)" d="M0 290 170 210 330 280 500 180 680 270 860 170 1050 280 1220 200 1440 290V400H0Z"/>
+<path fill="var(--ridge3)" d="M0 340 200 290 400 335 620 270 840 340 1060 285 1260 335 1440 300V400H0Z"/>
+</svg>
+</div>
 
+<div class="app">
 <header>
-
-    <div class="logo">
-        Vindhya<span> Search</span>
-    </div>
-
-    <div class="tagline">
-        Independent Search Technology
-    </div>
-
+<nav aria-label="Main navigation">
+<a href="#" id="aboutLink">About</a>
+<a href="#" id="privacyLink">Privacy</a>
+</nav>
+<div class="tools">
+<button class="icon" id="themeBtn" type="button" aria-label="Toggle theme" title="Theme">
+<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+</button>
+<button class="icon" id="setBtn" type="button" aria-label="Settings" title="Settings">
+<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+</button>
+</div>
 </header>
 
 <main>
+<section class="home-view" id="homeView">
+<h1 class="logo">
+<svg viewBox="0 0 100 100" aria-hidden="true">
+<defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ff6b3d"/></linearGradient></defs>
+<path d="M2 88 32 30 50 62 68 22 98 88Z" fill="url(#lg)"/>
+<circle cx="73" cy="70" r="14" fill="none" stroke="#0b1a18" stroke-width="7"/>
+<path d="m83 80 12 12" stroke="#0b1a18" stroke-width="7" stroke-linecap="round"/>
+</svg>
+<span>Vindhya</span><small>Search</small>
+</h1>
+<p class="tag" id="greet">Search the web, independently.</p>
 
-    <section class="hero">
+<div class="sw">
+<div class="tabs" id="tabs" aria-label="Search categories">
+<button class="tab" type="button" aria-selected="true" data-type="web">All</button>
+<button class="tab" type="button" data-type="images" disabled title="Coming soon">Images</button>
+<button class="tab" type="button" data-type="news" disabled title="Coming soon">News</button>
+<button class="tab" type="button" data-type="videos" disabled title="Coming soon">Videos</button>
+<button class="tab" type="button" data-type="maps" disabled title="Coming soon">Maps</button>
+<button class="tab" type="button" data-type="code" disabled title="Coming soon">Code</button>
+</div>
 
-        <h1>
-            Search the <span>Web.</span>
-        </h1>
+<form class="box" id="homeForm" role="search" autocomplete="off">
+<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<input id="homeInput" type="search" maxlength="200" placeholder="Search Vindhya..." aria-label="Search" autofocus>
+<kbd>/</kbd>
+<button class="icon" type="button" id="mic" aria-label="Voice search" title="Voice search">
+<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+</button>
+<button class="go" type="submit">Search</button>
+</form>
+<div class="sug" id="sug" role="listbox"></div>
+<div class="status" id="homeStatus" role="status" aria-live="polite"></div>
+</div>
 
-        <p>
-            Discover information with Vindhya Search.
-        </p>
+<div class="actions">
+<button class="btn2" id="lucky" type="button">I'm feeling lucky</button>
+<button class="btn2" id="random" type="button">Surprise me</button>
+</div>
 
-    </section>
+<div class="quick" id="quick"></div>
+<div class="trend" id="trend"><span>Explore:</span></div>
+</section>
 
-    <form class="search-box" id="searchForm">
-
-        <input
-            type="search"
-            id="query"
-            placeholder="Search anything..."
-            maxlength="200"
-            autocomplete="off"
-            required
-            aria-label="Search the web"
-        >
-
-        <button
-            type="button"
-            class="clear-button"
-            id="clearButton"
-            aria-label="Clear search"
-        >
-            ×
-        </button>
-
-        <button type="submit" id="searchButton">
-            Search
-        </button>
-
-    </form>
-
-    <div id="status" role="status" aria-live="polite"></div>
-
-    <section id="results"></section>
-
+<section class="results-view" id="resultsView">
+<div class="results-toolbar">
+<a href="#" class="results-brand" id="resultsHome">Vindhya <span>Search</span></a>
+<form class="results-search" id="resultsForm">
+<div class="box">
+<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<input id="resultsInput" type="search" maxlength="200" placeholder="Search again..." aria-label="Search again">
+<button class="go" type="submit">Search</button>
+</div>
+</form>
+</div>
+<div class="results-info" id="resultsStatus" role="status" aria-live="polite"></div>
+<div id="resultsContainer"></div>
+</section>
 </main>
 
 <footer>
-    Powered by Vindhya Search Engine
+<div><b>Vindhya Search</b> · An independent search engine by Vindhya Technologies</div>
+<div class="links"><span>Search powered by Vindhya</span><span>© <span id="year"></span> Vindhya Technologies</span></div>
 </footer>
+</div>
+
+<dialog id="dlg">
+<form method="dialog">
+<h2>Settings</h2>
+<div class="setting-row"><div>Save search history<small>Stored on this device only</small></div><input class="switch" type="checkbox" id="saveHistory" checked></div>
+<div class="setting-row"><div>Open result links in new tab</div><input class="switch" type="checkbox" id="newTab"></div>
+<div class="setting-row"><div>Search region<small>Not yet used by the current search API</small></div><span>India</span></div>
+<div class="setting-row"><button class="btn2" id="clearHistory" type="button">Clear history</button><button class="go" value="ok">Done</button></div>
+</form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
+"use strict";
 
+/* Existing Vindhya Search backend. Do not change for local testing. */
 const API_URL = "http://127.0.0.1:8000";
 
-const form = document.getElementById("searchForm");
-const input = document.getElementById("query");
-const button = document.getElementById("searchButton");
-const clearButton = document.getElementById("clearButton");
-const statusBox = document.getElementById("status");
-const resultsBox = document.getElementById("results");
+const $ = selector => document.querySelector(selector);
+const homeView = $("#homeView");
+const resultsView = $("#resultsView");
+const homeInput = $("#homeInput");
+const resultsInput = $("#resultsInput");
+const homeStatus = $("#homeStatus");
+const resultsStatus = $("#resultsStatus");
+const resultsContainer = $("#resultsContainer");
+const sug = $("#sug");
 
+const CONFIG = {
+ trending: [
+  "Example Domain",
+  "Open source software",
+  "Indian space research",
+  "Technology news",
+  "Python programming",
+  "World geography"
+ ],
+ shortcuts: [
+  ["Mail","✉️","https://mail.google.com"],
+  ["Maps","🗺️","https://www.openstreetmap.org"],
+  ["News","📰","https://news.google.com"],
+  ["Videos","▶️","https://www.youtube.com"],
+  ["Code","💻","https://github.com"],
+  ["Wiki","📚","https://wikipedia.org"]
+ ]
+};
 
-function updateClearButton() {
-    clearButton.style.display =
-        input.value.length > 0 ? "block" : "none";
+const storage = {
+ get(key, fallback) {
+  try {
+   const value = localStorage.getItem(key);
+   return value === null ? fallback : JSON.parse(value);
+  } catch (_) { return fallback; }
+ },
+ set(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+ }
+};
+
+let activeController = null;
+let suggestions = [];
+let selectedSuggestion = -1;
+let suggestionTimer = null;
+let saveHistory = storage.get("vindhya-save-history", true);
+let openNewTab = storage.get("vindhya-new-tab", false);
+
+/* Theme */
+function setTheme(theme) {
+ document.documentElement.dataset.theme = theme;
+ storage.set("vindhya-theme", theme);
+ $("#themeBtn").setAttribute("aria-label",
+  theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+ stars();
 }
 
-
-input.addEventListener("input", updateClearButton);
-
-
-clearButton.addEventListener("click", function() {
-
-    input.value = "";
-    updateClearButton();
-    input.focus();
-
+const preferredTheme = storage.get("vindhya-theme",
+ matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+document.documentElement.dataset.theme = preferredTheme;
+$("#themeBtn").addEventListener("click", () => {
+ setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 });
+$("#year").textContent = new Date().getFullYear();
 
+const hour = new Date().getHours();
+$("#greet").textContent =
+ hour < 5 ? "A quiet moment to discover something new." :
+ hour < 12 ? "Good morning · Search the web, independently." :
+ hour < 17 ? "Good afternoon · Search the web, independently." :
+ hour < 21 ? "Good evening · Search the web, independently." :
+ "Good night · Search the web, independently.";
 
-function showEmptyState(title, description) {
-
-    const container = document.createElement("div");
-    container.className = "empty-state";
-
-    const heading = document.createElement("h2");
-    heading.textContent = title;
-
-    const paragraph = document.createElement("p");
-    paragraph.textContent = description;
-
-    container.appendChild(heading);
-    container.appendChild(paragraph);
-
-    resultsBox.appendChild(container);
-
+/* Toast */
+let toastTimer;
+function toast(message) {
+ const element = $("#toast");
+ element.textContent = message;
+ element.classList.add("show");
+ clearTimeout(toastTimer);
+ toastTimer = setTimeout(() => element.classList.remove("show"), 2300);
 }
 
-
-function showResults(data) {
-
-    if (data.count === 0) {
-
-        showEmptyState(
-            "No results found",
-            "Try another search with different keywords."
-        );
-
-        return;
-
-    }
-
-    data.results.forEach(function(item) {
-
-        const card = document.createElement("article");
-        card.className = "result";
-
-        const heading = document.createElement("h2");
-        const link = document.createElement("a");
-
-        link.textContent = item.title || item.url;
-        link.href = item.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-
-        heading.appendChild(link);
-
-        const url = document.createElement("div");
-        url.className = "result-url";
-        url.textContent = item.url;
-
-        const description = document.createElement("p");
-        description.textContent = item.snippet || "";
-
-        card.appendChild(heading);
-        card.appendChild(url);
-        card.appendChild(description);
-
-        resultsBox.appendChild(card);
-
-    });
-
+/* Search history */
+function getHistory() {
+ return storage.get("vindhya-search-history", []);
+}
+function rememberSearch(query) {
+ if (!saveHistory) return;
+ const history = getHistory().filter(item => item !== query);
+ history.unshift(query);
+ storage.set("vindhya-search-history", history.slice(0, 20));
 }
 
+/* Suggestions */
+function renderSuggestions() {
+ sug.replaceChildren();
+ if (!suggestions.length) {
+  sug.classList.remove("open");
+  return;
+ }
 
-form.addEventListener("submit", async function(event) {
+ const queryEmpty = !homeInput.value.trim();
+ if (queryEmpty) {
+  const header = document.createElement("div");
+  header.className = "hd";
+  header.append(document.createTextNode("Recent searches"));
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.textContent = "Clear";
+  clear.addEventListener("click", () => {
+   storage.set("vindhya-search-history", []);
+   suggestions = [];
+   renderSuggestions();
+  });
+  header.appendChild(clear);
+  sug.appendChild(header);
+ }
 
-    event.preventDefault();
+ suggestions.forEach((item, index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-selected", String(index === selectedSuggestion));
+  button.textContent = "⌕  " + item;
+  button.addEventListener("mousedown", event => {
+   event.preventDefault();
+   homeInput.value = item;
+   sug.classList.remove("open");
+   performSearch(item);
+  });
+  sug.appendChild(button);
+ });
+ sug.classList.add("open");
+}
 
-    const query = input.value.trim();
+function updateSuggestions() {
+ const value = homeInput.value.trim();
+ selectedSuggestion = -1;
 
-    if (!query) {
-        return;
-    }
+ if (!value) {
+  suggestions = getHistory().slice(0, 6);
+  renderSuggestions();
+  return;
+ }
 
-    resultsBox.innerHTML = "";
+ suggestions = getHistory()
+  .filter(item => item.toLowerCase().includes(value.toLowerCase()))
+  .slice(0, 5);
 
-    statusBox.innerHTML = `
-        <span class="loading">
-            <span class="spinner"></span>
-            Searching Vindhya...
-        </span>
-    `;
+ renderSuggestions();
+}
 
-    button.disabled = true;
+homeInput.addEventListener("input", () => {
+ clearTimeout(suggestionTimer);
+ suggestionTimer = setTimeout(updateSuggestions, 100);
+});
+homeInput.addEventListener("focus", updateSuggestions);
 
-    try {
-
-        const response = await fetch(
-            API_URL + "/search?q=" +
-            encodeURIComponent(query) + "&limit=10"
-        );
-
-        if (!response.ok) {
-            throw new Error("Search request failed.");
-        }
-
-        const data = await response.json();
-
-        if (!Array.isArray(data.results) ||
-            typeof data.count !== "number") {
-            throw new Error("Invalid API response.");
-        }
-
-        statusBox.textContent =
-            data.count + " results found for \"" +
-            data.query + "\"";
-
-        showResults(data);
-
-    } catch (error) {
-
-        statusBox.textContent =
-            "Unable to connect to Vindhya Search.";
-
-        showEmptyState(
-            "Connection problem",
-            "Check that the Vindhya Search API server is running."
-        );
-
-    } finally {
-
-        button.disabled = false;
-
-    }
-
+document.addEventListener("click", event => {
+ if (!event.target.closest(".sw")) sug.classList.remove("open");
 });
 
+homeInput.addEventListener("keydown", event => {
+ if (!sug.classList.contains("open") || !suggestions.length) return;
 
-/* Keyboard shortcut: / */
-
-document.addEventListener("keydown", function(event) {
-
-    if (
-        event.key === "/" &&
-        document.activeElement !== input &&
-        !["INPUT", "TEXTAREA"].includes(
-            document.activeElement.tagName
-        )
-    ) {
-
-        event.preventDefault();
-        input.focus();
-
-    }
-
+ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  event.preventDefault();
+  const direction = event.key === "ArrowDown" ? 1 : -1;
+  selectedSuggestion =
+   (selectedSuggestion + direction + suggestions.length) % suggestions.length;
+  renderSuggestions();
+ }
+ if (event.key === "Escape") sug.classList.remove("open");
 });
 
+/* Results UI */
+function showLoading() {
+ resultsStatus.replaceChildren();
+ const wrapper = document.createElement("span");
+ wrapper.className = "loading";
+ const spinner = document.createElement("span");
+ spinner.className = "spinner";
+ const label = document.createElement("span");
+ label.textContent = "Searching Vindhya...";
+ wrapper.append(spinner, label);
+ resultsStatus.appendChild(wrapper);
+}
+
+function showEmpty(title, description) {
+ const box = document.createElement("div");
+ box.className = "empty-state";
+ const heading = document.createElement("h2");
+ heading.textContent = title;
+ const paragraph = document.createElement("p");
+ paragraph.textContent = description;
+ box.append(heading, paragraph);
+ resultsContainer.appendChild(box);
+}
+
+function safeWebURL(value) {
+ try {
+  const parsed = new URL(value);
+  return parsed.protocol === "https:" || parsed.protocol === "http:";
+ } catch (_) { return false; }
+}
+
+function displayResults(data) {
+ resultsContainer.replaceChildren();
+
+ if (!data.results.length) {
+  showEmpty("No results found", "Try another search with different keywords.");
+  return;
+ }
+
+ data.results.forEach((item, index) => {
+  const article = document.createElement("article");
+  article.className = "result";
+
+  const url = document.createElement("div");
+  url.className = "result-url";
+  url.textContent = item.url || "";
+
+  const heading = document.createElement("h2");
+  if (safeWebURL(item.url)) {
+   const link = document.createElement("a");
+   link.href = item.url;
+   link.textContent = item.title || item.url;
+   link.rel = "noopener noreferrer";
+   if (openNewTab) link.target = "_blank";
+   heading.appendChild(link);
+  } else {
+   heading.textContent = item.title || "Untitled result";
+  }
+
+  const snippet = document.createElement("p");
+  snippet.textContent = item.snippet || "";
+
+  article.append(url, heading, snippet);
+  resultsContainer.appendChild(article);
+
+  if (index < data.results.length - 1) {
+   const divider = document.createElement("div");
+   divider.className = "result-divider";
+   resultsContainer.appendChild(divider);
+  }
+ });
+}
+
+/* Main search: uses the existing FastAPI /search endpoint. */
+async function performSearch(rawQuery) {
+ const query = rawQuery.trim();
+ if (!query) {
+  toast("Enter something to search.");
+  return;
+ }
+
+ if (activeController) activeController.abort();
+
+ const controller = new AbortController();
+ activeController = controller;
+
+ rememberSearch(query);
+ sug.classList.remove("open");
+
+ homeView.style.display = "none";
+ resultsView.style.display = "block";
+ resultsInput.value = query;
+ resultsContainer.replaceChildren();
+ showLoading();
+
+ const buttons = document.querySelectorAll(".go");
+ buttons.forEach(button => button.disabled = true);
+
+ try {
+  const endpoint = API_URL + "/search?q=" +
+   encodeURIComponent(query) + "&limit=10";
+
+  const response = await fetch(endpoint, {
+   method: "GET",
+   headers: { "Accept": "application/json" },
+   signal: controller.signal
+  });
+
+  if (!response.ok) {
+   throw new Error("Search API returned HTTP " + response.status);
+  }
+
+  const data = await response.json();
+
+  if (!data || !Array.isArray(data.results) ||
+      typeof data.count !== "number") {
+   throw new Error("Unexpected search API response.");
+  }
+
+  if (controller !== activeController) return;
+
+  resultsStatus.textContent =
+   data.count + " result(s) for \"" + (data.query || query) + "\"";
+
+  displayResults(data);
+
+ } catch (error) {
+  if (error.name === "AbortError") return;
+  if (controller !== activeController) return;
+
+  resultsStatus.textContent = "Search service unavailable.";
+  showEmpty(
+   "Unable to connect to Vindhya Search",
+   "Check that the Vindhya Search API is running at " +
+   API_URL + " and try again."
+  );
+ } finally {
+  if (controller === activeController) {
+   activeController = null;
+   buttons.forEach(button => button.disabled = false);
+  }
+ }
+}
+
+$("#homeForm").addEventListener("submit", event => {
+ event.preventDefault();
+ performSearch(homeInput.value);
+});
+$("#resultsForm").addEventListener("submit", event => {
+ event.preventDefault();
+ performSearch(resultsInput.value);
+});
+
+/* Home navigation */
+function showHome() {
+ if (activeController) {
+  activeController.abort();
+  activeController = null;
+ }
+ document.querySelectorAll(".go").forEach(button => button.disabled = false);
+ resultsView.style.display = "none";
+ homeView.style.display = "flex";
+ resultsContainer.replaceChildren();
+ resultsStatus.textContent = "";
+ homeStatus.textContent = "";
+ homeInput.focus();
+}
+$("#resultsHome").addEventListener("click", event => {
+ event.preventDefault();
+ showHome();
+});
+
+/* Quick links */
+CONFIG.shortcuts.forEach(([name, symbol, url]) => {
+ const link = document.createElement("a");
+ link.className = "q";
+ link.href = url;
+ link.target = "_blank";
+ link.rel = "noopener noreferrer";
+ const icon = document.createElement("i");
+ icon.textContent = symbol;
+ const label = document.createElement("span");
+ label.textContent = name;
+ link.append(icon, label);
+ $("#quick").appendChild(link);
+});
+
+/* Trending suggestions */
+CONFIG.trending.forEach(term => {
+ const button = document.createElement("button");
+ button.type = "button";
+ button.textContent = term;
+ button.addEventListener("click", () => performSearch(term));
+ $("#trend").appendChild(button);
+});
+
+$("#lucky").addEventListener("click", () => {
+ if (!homeInput.value.trim()) {
+  toast("Type something first.");
+  homeInput.focus();
+  return;
+ }
+ performSearch(homeInput.value);
+});
+$("#random").addEventListener("click", () => {
+ const term = CONFIG.trending[Math.floor(Math.random() * CONFIG.trending.length)];
+ homeInput.value = term;
+ performSearch(term);
+});
+
+/* Voice search */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("#mic");
+if (!SpeechRecognition) {
+ mic.style.display = "none";
+} else {
+ mic.addEventListener("click", () => {
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.onstart = () => {
+   mic.classList.add("listening");
+   toast("Listening...");
+  };
+  recognition.onend = () => mic.classList.remove("listening");
+  recognition.onerror = () => toast("Voice search unavailable. Check microphone permission.");
+  recognition.onresult = event => {
+   homeInput.value = event.results[0][0].transcript;
+   performSearch(homeInput.value);
+  };
+  try { recognition.start(); }
+  catch (_) { toast("Voice search could not start."); }
+ });
+}
+
+/* Settings */
+const dialog = $("#dlg");
+$("#setBtn").addEventListener("click", () => {
+ $("#saveHistory").checked = saveHistory;
+ $("#newTab").checked = openNewTab;
+ dialog.showModal();
+});
+$("#saveHistory").addEventListener("change", event => {
+ saveHistory = event.target.checked;
+ storage.set("vindhya-save-history", saveHistory);
+});
+$("#newTab").addEventListener("change", event => {
+ openNewTab = event.target.checked;
+ storage.set("vindhya-new-tab", openNewTab);
+});
+$("#clearHistory").addEventListener("click", () => {
+ storage.set("vindhya-search-history", []);
+ suggestions = [];
+ renderSuggestions();
+ toast("Search history cleared.");
+});
+
+/* About and privacy information */
+$("#aboutLink").addEventListener("click", event => {
+ event.preventDefault();
+ toast("Vindhya Search is developed by Vindhya Technologies.");
+});
+$("#privacyLink").addEventListener("click", event => {
+ event.preventDefault();
+ toast("Search history is stored locally on this device when enabled.");
+});
+
+/* Keyboard shortcuts */
+document.addEventListener("keydown", event => {
+ const target = event.target;
+ const typing = target instanceof HTMLInputElement ||
+  target instanceof HTMLTextAreaElement || target.isContentEditable;
+
+ if (event.key === "/" && !typing) {
+  event.preventDefault();
+  if (resultsView.style.display === "block") resultsInput.focus();
+  else homeInput.focus();
+ }
+ if (event.key === "Escape" && !dialog.open) {
+  sug.classList.remove("open");
+ }
+});
+
+/* Animated background stars */
+const canvas = $("#stars");
+const context = canvas.getContext("2d");
+let particles = [];
+let animationFrame = null;
+
+function stars() {
+ if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+ canvas.width = window.innerWidth;
+ canvas.height = window.innerHeight;
+ context.clearRect(0, 0, canvas.width, canvas.height);
+
+ if (document.documentElement.dataset.theme === "light" ||
+     matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+ particles = Array.from(
+  {length: Math.min(140, Math.floor(window.innerWidth / 9))},
+  () => ({
+   x: Math.random() * canvas.width,
+   y: Math.random() * canvas.height * .7,
+   r: Math.random() * 1.3 + .2,
+   p: Math.random() * 6
+  })
+ );
+
+ function animate(time) {
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(particle => {
+   context.globalAlpha = .35 + .65 * Math.abs(Math.sin(time / 1400 + particle.p));
+   context.fillStyle = "#ffffff";
+   context.beginPath();
+   context.arc(particle.x, particle.y, particle.r, 0, Math.PI * 2);
+   context.fill();
+  });
+  context.globalAlpha = 1;
+  animationFrame = requestAnimationFrame(animate);
+ }
+ animationFrame = requestAnimationFrame(animate);
+}
+window.addEventListener("resize", stars);
+stars();
 </script>
-
 </body>
 </html>

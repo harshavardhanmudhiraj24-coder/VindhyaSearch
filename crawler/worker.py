@@ -1,3 +1,4 @@
+
 import logging
 
 from config.database import INDEX_DATABASE_PATH
@@ -12,6 +13,11 @@ from crawler.politeness import PolitenessManager
 from crawler.domains import domain_key
 from parser.html_parser import HTMLParser
 from engine.index import VindhyaIndex
+from content_filter.student_filter import (
+    StudentContentFilter,
+    FilterDecision
+)
+from content_filter.moderation_store import ModerationStore
 
 
 logging.basicConfig(
@@ -28,6 +34,10 @@ class DomainBudgetExceeded(RequestPolicyError):
     pass
 
 
+class AllowlistDenied(RequestPolicyError):
+    pass
+
+
 class VindhyaCrawler:
 
     HARD_MAX_DEPTH = 3
@@ -39,7 +49,9 @@ class VindhyaCrawler:
         db_path=INDEX_DATABASE_PATH,
         frontier_path="data/frontier.db",
         max_depth=3,
-        minimum_delay=1.0
+        minimum_delay=1.0,
+        allowlist=None,
+        moderation_path="data/student_moderation.db"
     ):
         self.frontier = URLFrontier(frontier_path)
 
@@ -63,11 +75,19 @@ class VindhyaCrawler:
 
         self.index = VindhyaIndex(db_path)
 
+        self.content_filter = StudentContentFilter()
+
+        self.moderation = ModerationStore(
+            moderation_path
+        )
+
         self.max_depth = max(
             0,
             min(int(max_depth), self.HARD_MAX_DEPTH)
         )
 
+        self.allowlist = allowlist
+        self.disallowed_links_skipped = 0
         self.running = False
 
     @staticmethod
@@ -75,6 +95,12 @@ class VindhyaCrawler:
         return domain_key(url)
 
     def add_seed(self, url, depth=0):
+        if self.allowlist is not None:
+            if not self.allowlist.allows(url):
+                raise ValueError(
+                    "Seed website is not approved: " + str(url)
+                )
+
         return self.frontier.add(url, depth)
 
     def _before_request(
@@ -83,6 +109,15 @@ class VindhyaCrawler:
         domain_counts,
         request_domains
     ):
+        if (
+            self.allowlist is not None
+            and not self.allowlist.allows(url)
+        ):
+            raise AllowlistDenied(
+                "Website is not approved for student search: "
+                + url
+            )
+
         domain = self.domain_key(url)
 
         current_count = domain_counts.get(domain, 0)
@@ -106,6 +141,33 @@ class VindhyaCrawler:
 
         request_domains.add(domain)
 
+    def _discover_links(self, links, depth):
+        for link in links:
+
+            if (
+                self.allowlist is not None
+                and not self.allowlist.allows(link)
+            ):
+                self.disallowed_links_skipped += 1
+
+                logging.info(
+                    "Blocked unapproved discovered link: %s",
+                    link
+                )
+
+                continue
+
+            added = self.frontier.add(
+                link,
+                depth + 1
+            )
+
+            if added:
+                logging.info(
+                    "Discovered approved link: %s",
+                    link
+                )
+
     def process_url(
         self,
         url,
@@ -127,6 +189,14 @@ class VindhyaCrawler:
 
         final_url = result["url"]
 
+        if (
+            self.allowlist is not None
+            and not self.allowlist.allows(final_url)
+        ):
+            raise AllowlistDenied(
+                "Final website is not approved: " + final_url
+            )
+
         parsed = self.parser.parse(
             result["body"],
             final_url
@@ -136,37 +206,64 @@ class VindhyaCrawler:
         body = parsed.get("body", "")
         links = parsed.get("links", [])
 
+        description = parsed.get("description", "")
+        headings = parsed.get("headings", [])
+
         if not body.strip():
             raise FetchError(
                 "Page contains no indexable text"
             )
 
-        final_domain = self.domain_key(final_url)
-
-        self.index.index_document(
-            final_url,
-            title,
-            body
+        classification = self.content_filter.classify(
+            title=title,
+            description=description,
+            headings=headings,
+            body=body
         )
 
-        logging.info("Indexed: %s", final_url)
+        decision = classification["decision"]
+
+        if decision == FilterDecision.ACCEPT.value:
+
+            self.index.index_document(
+                final_url,
+                title,
+                body
+            )
+
+            logging.info(
+                "ACCEPTED and indexed: %s",
+                final_url
+            )
+
+        else:
+
+            self.moderation.record(
+                url=final_url,
+                title=title,
+                decision=decision,
+                reason=classification["reason"],
+                matched_terms=classification["matched_terms"]
+            )
+
+            logging.info(
+                "%s: %s",
+                decision,
+                final_url
+            )
 
         if depth < self.max_depth:
-            for link in links:
-                added = self.frontier.add(
-                    link,
-                    depth + 1
-                )
-
-                if added:
-                    logging.info(
-                        "Discovered: %s",
-                        link
-                    )
+            self._discover_links(
+                links,
+                depth
+            )
 
         self.frontier.mark(url, "done")
 
-        return final_domain
+        return {
+            "domain": self.domain_key(final_url),
+            "decision": decision
+        }
 
     def _load_domain_counts(self):
         domain_counts = {}
@@ -205,8 +302,12 @@ class VindhyaCrawler:
 
         processed = 0
         indexed = 0
+        accepted = 0
+        rejected = 0
+        review = 0
         failed = 0
         robots_skipped = 0
+        allowlist_skipped = 0
         deferred = 0
 
         domain_counts = self._load_domain_counts()
@@ -220,18 +321,8 @@ class VindhyaCrawler:
         deferred_urls = set()
 
         logging.info(
-            "Vindhya crawler started. Maximum pages: %s",
+            "Vindhya student crawler started. Maximum pages: %s",
             max_pages
-        )
-
-        logging.info(
-            "Maximum pages per domain: %s",
-            self.MAX_PAGES_PER_DOMAIN
-        )
-
-        logging.info(
-            "Previously indexed domains: %s",
-            len(domain_counts)
         )
 
         try:
@@ -260,28 +351,49 @@ class VindhyaCrawler:
                 processed += 1
 
                 try:
-                    final_domain = self.process_url(
+                    result = self.process_url(
                         url,
                         depth,
                         domain_counts
                     )
 
-                    indexed += 1
+                    decision = result["decision"]
+                    final_domain = result["domain"]
 
-                    domain_counts[final_domain] = (
-                        domain_counts.get(final_domain, 0) + 1
-                    )
+                    if decision == FilterDecision.ACCEPT.value:
+                        accepted += 1
+                        indexed += 1
 
-                    if (
-                        domain_counts[final_domain]
-                        >= self.MAX_PAGES_PER_DOMAIN
-                    ):
-                        capped_domains.add(final_domain)
-
-                        logging.warning(
-                            "Domain page limit reached: %s",
-                            final_domain
+                        domain_counts[final_domain] = (
+                            domain_counts.get(final_domain, 0) + 1
                         )
+
+                        if (
+                            domain_counts[final_domain]
+                            >= self.MAX_PAGES_PER_DOMAIN
+                        ):
+                            capped_domains.add(final_domain)
+
+                            logging.warning(
+                                "Domain page limit reached: %s",
+                                final_domain
+                            )
+
+                    elif decision == FilterDecision.REJECT.value:
+                        rejected += 1
+
+                    else:
+                        review += 1
+
+                except AllowlistDenied as exc:
+                    allowlist_skipped += 1
+
+                    self.frontier.mark(url, "done")
+
+                    logging.warning(
+                        "Student allowlist skipped URL: %s",
+                        exc
+                    )
 
                 except RobotsDenied as exc:
                     robots_skipped += 1
@@ -328,11 +440,19 @@ class VindhyaCrawler:
         report = {
             "processed": processed,
             "indexed": indexed,
+            "accepted": accepted,
+            "rejected": rejected,
+            "review": review,
             "failed": failed,
             "robots_skipped": robots_skipped,
+            "allowlist_skipped": allowlist_skipped,
+            "disallowed_links_skipped": (
+                self.disallowed_links_skipped
+            ),
             "deferred": deferred,
             "domain_counts": domain_counts,
-            "capped_domains": sorted(capped_domains)
+            "capped_domains": sorted(capped_domains),
+            "moderation_counts": self.moderation.get_counts()
         }
 
         logging.info(
@@ -348,3 +468,4 @@ class VindhyaCrawler:
     def close(self):
         self.frontier.close()
         self.index.close()
+        self.moderation.close()

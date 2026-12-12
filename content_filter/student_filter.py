@@ -49,6 +49,20 @@ class StudentContentFilter:
         "geology", "medicine", "health", "statistics",
         "international relations", "political science",
         "natural resources", "social science",
+
+        # Software and computer science
+        "software engineering", "software development",
+        "web development", "application development",
+        "database", "databases", "api", "apis",
+        "algorithm", "algorithms", "data structures",
+        "cybersecurity", "computer networks", "networking",
+        "operating systems", "linux", "python", "javascript",
+        "typescript", "java", "c programming", "c++",
+        "html", "css", "machine learning", "artificial intelligence",
+        "cloud computing", "data science", "web technology",
+        "version control", "software testing", "debugging",
+        "programming language", "computer architecture",
+        "technical documentation", "developer documentation",
     }
 
     UNSUITABLE_PATTERNS = [
@@ -99,6 +113,20 @@ class StudentContentFilter:
         r"\bwhat are\b",
         r"\bgovernment of\b",
         r"\bconstitution of\b",
+        r"\btechnical documentation\b",
+        r"\bdeveloper documentation\b",
+        r"\bprogramming tutorial\b",
+        r"\bsoftware development\b",
+        r"\bapi reference\b",
+        r"\btechnical reference\b",
+        r"\bgetting started\b",
+        r"\binstallation guide\b",
+        r"\buser guide\b",
+        r"\bdeveloper guide\b",
+        r"\bcode examples\b",
+        r"\bprogramming concepts\b",
+        r"\bsoftware architecture\b",
+        r"\bdata structures and algorithms\b",
     ]
 
     def __init__(self):
@@ -327,8 +355,9 @@ class StudentContentFilter:
             return {
                 "decision": FilterDecision.ACCEPT.value,
                 "reason": (
-                    "Educational relevance is supported by page "
-                    "metadata, meaningful content and quality checks."
+                    "Educational or technical relevance is supported "
+                    "by page metadata, meaningful content and "
+                    "quality checks."
                 ),
                 "matched_terms": sorted(
                     set(
@@ -343,7 +372,8 @@ class StudentContentFilter:
         return {
             "decision": FilterDecision.REVIEW.value,
             "reason": (
-                "Clear educational relevance could not be established."
+                "Clear educational or technical relevance could "
+                "not be established."
             ),
             "matched_terms": sorted(
                 set(metadata_terms + body_terms + educational_phrases)

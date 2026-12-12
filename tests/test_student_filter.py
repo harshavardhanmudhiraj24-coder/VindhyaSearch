@@ -106,6 +106,37 @@ class TestStudentContentFilter(unittest.TestCase):
         )
         self.assertEqual(result["decision"], FilterDecision.ACCEPT.value)
 
+    def test_technical_documentation_page_is_accepted(self):
+        result = self.content_filter.classify(
+            title="Python Programming Tutorial and API Reference",
+            headings=["Getting Started", "Code Examples"],
+            body=(
+                "This technical documentation explains how Python "
+                "programming works and how developers use APIs. "
+                "The guide describes database connections and "
+                "algorithm design with practical code examples. "
+                "Developers can follow the installation guide "
+                "to configure the software and test their programs."
+            ),
+        )
+        self.assertEqual(result["decision"], FilterDecision.ACCEPT.value)
+
+    def test_software_development_tutorial_is_accepted(self):
+        result = self.content_filter.classify(
+            title="Software Development Guide",
+            headings=["Programming Concepts", "Software Testing"],
+            body=(
+                "Software development involves planning and writing "
+                "programs to solve practical problems. Software "
+                "engineering uses data structures and algorithms "
+                "to organize information efficiently. Developers "
+                "use version control to manage changes and debugging "
+                "to identify problems. Software testing helps verify "
+                "that an application works as expected."
+            ),
+        )
+        self.assertEqual(result["decision"], FilterDecision.ACCEPT.value)
+
     def test_culture_and_heritage_page_is_accepted(self):
         result = self.content_filter.classify(
             title="Indian Culture and Heritage",
@@ -251,6 +282,23 @@ class TestStudentContentFilter(unittest.TestCase):
                 "Science history technology research education geography "
                 "biology chemistry physics mathematics astronomy economics "
                 "and engineering appear as repeated keywords."
+            ),
+        )
+        self.assertNotEqual(
+            result["decision"],
+            FilterDecision.ACCEPT.value
+        )
+
+    def test_technical_keyword_stuffing_is_not_accepted(self):
+        result = self.content_filter.classify(
+            title="Latest Updates",
+            body=(
+                "Python JavaScript database API algorithm Linux "
+                "cybersecurity networking software development "
+                "machine learning artificial intelligence. "
+                "Python JavaScript database API algorithm Linux "
+                "cybersecurity networking software development "
+                "machine learning artificial intelligence."
             ),
         )
         self.assertNotEqual(

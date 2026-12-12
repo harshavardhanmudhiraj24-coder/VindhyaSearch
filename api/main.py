@@ -97,10 +97,11 @@ async def search(
         original_query
     )
 
-    processed_query = processed["original"]
+    corrected_query = processed["corrected"]
+    recognized_concepts = processed["recognized_concepts"]
     expansions = processed["expansions"]
 
-    if not processed_query:
+    if not corrected_query:
         raise HTTPException(
             status_code=400,
             detail="Search query cannot be empty"
@@ -108,13 +109,16 @@ async def search(
 
     try:
         results = search_index.search(
-            query=processed_query,
+            query=corrected_query,
             limit=limit,
             query_expansions=expansions
         )
 
         return {
             "query": original_query,
+            "corrected_query": corrected_query,
+            "recognized_concepts": recognized_concepts,
+            "expansions": expansions,
             "count": len(results),
             "results": results
         }

@@ -1,3 +1,4 @@
+
 import tempfile
 import unittest
 
@@ -41,13 +42,11 @@ class TestVindhyaAPI(unittest.TestCase):
 
     def add_test_document(self):
 
-        # Use a separate SQLite connection in the test thread.
         test_index = VindhyaIndex(
             db_path=self.db_path
         )
 
         try:
-
             test_index.index_document(
                 url="https://example.com/mars",
                 title="Mars Exploration",
@@ -55,7 +54,6 @@ class TestVindhyaAPI(unittest.TestCase):
             )
 
         finally:
-
             test_index.close()
 
     def test_root_endpoint(self):
@@ -103,6 +101,9 @@ class TestVindhyaAPI(unittest.TestCase):
         data = response.json()
 
         self.assertEqual(data["query"], "Mars")
+        self.assertEqual(data["corrected_query"], "mars")
+        self.assertEqual(data["recognized_concepts"], ["mars"])
+        self.assertIsInstance(data["expansions"], list)
         self.assertEqual(data["count"], 1)
 
         self.assertEqual(
@@ -113,6 +114,49 @@ class TestVindhyaAPI(unittest.TestCase):
         self.assertEqual(
             data["results"][0]["url"],
             "https://example.com/mars"
+        )
+
+    def test_search_returns_query_diagnostics(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "how do plants make food"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertEqual(
+            data["corrected_query"],
+            "how do plants make food"
+        )
+
+        self.assertIn(
+            "photosynthesis",
+            data["recognized_concepts"]
+        )
+
+        self.assertIn(
+            "photosynthesis",
+            data["expansions"]
+        )
+
+    def test_search_returns_spelling_correction(self):
+
+        response = self.client.get(
+            "/search",
+            params={"q": "scince"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertEqual(data["query"], "scince")
+        self.assertEqual(
+            data["corrected_query"],
+            "science"
         )
 
     def test_search_trims_query(self):

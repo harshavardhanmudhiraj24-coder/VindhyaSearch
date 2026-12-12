@@ -2,6 +2,7 @@
 import re
 
 from spellchecker import SpellChecker
+from engine.concept_map import ConceptMapper
 
 
 class QueryProcessor:
@@ -20,7 +21,6 @@ class QueryProcessor:
         "nasa", "isro", "nirvos", "vindhya",
     }
 
-    # Reliable corrections for known common misspellings.
     SPELLING_OVERRIDES = {
         "scince": "science",
         "sience": "science",
@@ -31,34 +31,6 @@ class QueryProcessor:
     }
 
     SPELL_CHECKER.word_frequency.load_words(KNOWN_TERMS)
-
-    SUBJECT_CONCEPTS = {
-        "space science": [
-            "astronomy",
-            "space studies",
-            "science of space",
-        ],
-        "science of space": [
-            "space science",
-            "astronomy",
-        ],
-        "astronomy": [
-            "space science",
-            "celestial objects",
-        ],
-        "photosynthesis": [
-            "plant food production",
-            "light energy conversion",
-        ],
-        "indian freedom movement": [
-            "independence movement in india",
-            "indian independence struggle",
-        ],
-        "indian independence": [
-            "indian freedom movement",
-            "independence of india",
-        ],
-    }
 
     @staticmethod
     def tokenize(query):
@@ -120,6 +92,13 @@ class QueryProcessor:
         return " ".join(corrected_tokens)
 
     @classmethod
+    def recognize_concepts(cls, query):
+
+        corrected = cls.correct_spelling(query)
+
+        return ConceptMapper.recognize(corrected)
+
+    @classmethod
     def expand(cls, query):
 
         processed = cls.process(query)
@@ -127,30 +106,66 @@ class QueryProcessor:
         if not processed:
             return []
 
+        corrected = cls.correct_spelling(processed)
+
         expansions = []
 
-        for phrase, related_phrases in cls.SUBJECT_CONCEPTS.items():
+        # Existing curated subject mappings.
+        for phrase, related_phrases in {
+            "space science": [
+                "astronomy",
+                "space studies",
+                "science of space",
+            ],
+            "science of space": [
+                "space science",
+                "astronomy",
+            ],
+            "astronomy": [
+                "space science",
+                "celestial objects",
+            ],
+            "photosynthesis": [
+                "plant food production",
+                "light energy conversion",
+            ],
+            "indian freedom movement": [
+                "independence movement in india",
+                "indian independence struggle",
+            ],
+            "indian independence": [
+                "indian freedom movement",
+                "independence of india",
+            ],
+        }.items():
 
-            normalized_phrase = cls.process(phrase)
-
-            if normalized_phrase not in processed:
+            if phrase not in corrected:
                 continue
 
             for related in related_phrases:
 
-                normalized_related = cls.process(related)
+                normalized = cls.process(related)
 
                 if (
-                    normalized_related
-                    and normalized_related != processed
-                    and normalized_related not in expansions
+                    normalized
+                    and normalized != corrected
+                    and normalized not in expansions
                 ):
-                    expansions.append(normalized_related)
+                    expansions.append(normalized)
 
-                if len(expansions) >= cls.MAX_EXPANSIONS:
-                    return expansions
+        # New concept recognition.
+        for expansion in ConceptMapper.expand(corrected):
 
-        return expansions
+            normalized = cls.process(expansion)
+
+            if (
+                normalized
+                and normalized != corrected
+                and normalized not in expansions
+            ):
+                expansions.append(normalized)
+
+        return expansions[:cls.MAX_EXPANSIONS]
 
     @classmethod
     def process_with_expansions(cls, query):
@@ -163,5 +178,6 @@ class QueryProcessor:
             "raw": raw,
             "original": corrected,
             "corrected": corrected,
+            "recognized_concepts": cls.recognize_concepts(corrected),
             "expansions": cls.expand(corrected),
         }

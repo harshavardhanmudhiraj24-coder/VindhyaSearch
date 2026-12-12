@@ -1,6 +1,8 @@
 
 import re
 
+from spellchecker import SpellChecker
+
 
 class QueryProcessor:
 
@@ -8,8 +10,28 @@ class QueryProcessor:
     MAX_QUERY_TERMS = 20
     MAX_EXPANSIONS = 10
 
-    # Carefully selected educational subject phrases.
-    # Related concepts are not necessarily exact synonyms.
+    SPELL_CHECKER = SpellChecker(language="en")
+
+    KNOWN_TERMS = {
+        "mars", "apollo", "astronomy", "photosynthesis",
+        "science", "scientific", "space", "physics",
+        "chemistry", "biology", "mathematics", "universe",
+        "planet", "planets", "satellite", "satellites",
+        "nasa", "isro", "nirvos", "vindhya",
+    }
+
+    # Reliable corrections for known common misspellings.
+    SPELLING_OVERRIDES = {
+        "scince": "science",
+        "sience": "science",
+        "sciance": "science",
+        "astronmy": "astronomy",
+        "astronamy": "astronomy",
+        "photosyntesis": "photosynthesis",
+    }
+
+    SPELL_CHECKER.word_frequency.load_words(KNOWN_TERMS)
+
     SUBJECT_CONCEPTS = {
         "space science": [
             "astronomy",
@@ -64,6 +86,40 @@ class QueryProcessor:
         return " ".join(tokens)
 
     @classmethod
+    def correct_spelling(cls, query):
+
+        processed = cls.process(query)
+
+        if not processed:
+            return ""
+
+        corrected_tokens = []
+
+        for word in processed.split():
+
+            if not word.isalpha():
+                corrected_tokens.append(word)
+                continue
+
+            if word in cls.KNOWN_TERMS:
+                corrected_tokens.append(word)
+                continue
+
+            if word in cls.SPELLING_OVERRIDES:
+                corrected_tokens.append(
+                    cls.SPELLING_OVERRIDES[word]
+                )
+                continue
+
+            correction = cls.SPELL_CHECKER.correction(word)
+
+            corrected_tokens.append(
+                correction if correction else word
+            )
+
+        return " ".join(corrected_tokens)
+
+    @classmethod
     def expand(cls, query):
 
         processed = cls.process(query)
@@ -73,7 +129,6 @@ class QueryProcessor:
 
         expansions = []
 
-        # Match complete known phrases first.
         for phrase, related_phrases in cls.SUBJECT_CONCEPTS.items():
 
             normalized_phrase = cls.process(phrase)
@@ -100,9 +155,13 @@ class QueryProcessor:
     @classmethod
     def process_with_expansions(cls, query):
 
-        processed = cls.process(query)
+        raw = cls.process(query)
+
+        corrected = cls.correct_spelling(raw)
 
         return {
-            "original": processed,
-            "expansions": cls.expand(processed),
+            "raw": raw,
+            "original": corrected,
+            "corrected": corrected,
+            "expansions": cls.expand(corrected),
         }

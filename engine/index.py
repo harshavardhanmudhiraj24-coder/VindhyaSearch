@@ -300,18 +300,20 @@ class VindhyaIndex:
         if limit <= 0:
             return []
 
-        query_words = self.tokenize(query)
+        # Remove duplicate query terms while preserving their order.
+        # Repeating a word must not artificially increase its weight.
+        query_words = list(dict.fromkeys(
+            self.tokenize(query)
+        ))[:20]
 
         if not query_words:
             return []
 
-        query_words = query_words[:20]
-
         original_frequency = Counter(query_words)
 
         weighted_terms = {
-            term: float(frequency)
-            for term, frequency in original_frequency.items()
+            term: 1.0
+            for term in original_frequency
         }
 
         if query_expansions is not None:
@@ -508,9 +510,12 @@ class VindhyaIndex:
                 "score": round(item["score"], 4)
             })
 
+        # Use URL as a stable secondary sort key.
         results.sort(
-            key=lambda item: item["score"],
-            reverse=True
+            key=lambda item: (
+                -item["score"],
+                item["url"]
+            )
         )
 
         lexical_results = results
@@ -519,8 +524,9 @@ class VindhyaIndex:
             return lexical_results[:limit]
 
         try:
+            # Use normalized query terms for semantic search too.
             semantic_matches = self.semantic_index.search(
-                query,
+                normalized_query,
                 limit=max(limit * 5, 50)
             )
 
@@ -571,8 +577,10 @@ class VindhyaIndex:
 
         combined_urls = sorted(
             combined_scores,
-            key=lambda url: combined_scores[url],
-            reverse=True
+            key=lambda url: (
+                -combined_scores[url],
+                url
+            )
         )[:limit]
 
         result_map = {

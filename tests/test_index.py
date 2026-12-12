@@ -266,6 +266,56 @@ class TestVindhyaIndex(unittest.TestCase):
             "https://example.com/title"
         )
 
+    def test_repeated_query_word_does_not_change_ranking(self):
+        self.index.index_document(
+            "https://example.com/mars",
+            "Mars Exploration",
+            "Mars is a planet."
+        )
+        self.index.index_document(
+            "https://example.com/space",
+            "Space Exploration",
+            "Mars and space science."
+        )
+
+        normal_results = self.index.search("mars space")
+        repeated_results = self.index.search("mars mars space")
+
+        self.assertEqual(
+            [item["url"] for item in normal_results],
+            [item["url"] for item in repeated_results]
+        )
+
+        for normal, repeated in zip(
+            normal_results,
+            repeated_results
+        ):
+            self.assertAlmostEqual(
+                normal["score"],
+                repeated["score"],
+                places=4
+            )
+
+    def test_equal_scores_have_deterministic_order(self):
+        self.index.index_document(
+            "https://example.com/b",
+            "Mars",
+            "Mars planet."
+        )
+        self.index.index_document(
+            "https://example.com/a",
+            "Mars",
+            "Mars planet."
+        )
+
+        first = self.index.search("mars")
+        second = self.index.search("mars")
+
+        self.assertEqual(
+            [item["url"] for item in first],
+            [item["url"] for item in second]
+        )
+
     def test_get_document_urls(self):
         self.index.index_document(
             "https://example.com/one",

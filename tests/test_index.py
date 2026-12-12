@@ -30,6 +30,19 @@ class FakeSemanticIndex:
         ]
 
 
+class WeakSemanticIndex:
+
+    def __init__(self, doc_id, similarity):
+        self.doc_id = doc_id
+        self.similarity = similarity
+
+    def index_document(self, doc_id, title, body):
+        pass
+
+    def search(self, query, limit=50):
+        return [(self.doc_id, self.similarity)][:limit]
+
+
 class TestTokenize(unittest.TestCase):
 
     def test_lowercase_conversion(self):
@@ -335,6 +348,10 @@ class TestVindhyaIndex(unittest.TestCase):
         self.assertEqual(VindhyaIndex.RRF_K, 60)
         self.assertEqual(VindhyaIndex.BM25_WEIGHT, 0.65)
         self.assertEqual(VindhyaIndex.SEMANTIC_WEIGHT, 0.35)
+        self.assertEqual(
+            VindhyaIndex.SEMANTIC_ONLY_MIN_SIMILARITY,
+            0.65
+        )
 
     def test_weighted_rrf_combines_bm25_and_semantic_scores(self):
         first_id = self.index.index_document(
@@ -358,14 +375,15 @@ class TestVindhyaIndex(unittest.TestCase):
 
         # Both documents occur in both rankings.
         # BM25 ranks first_id first; semantic ranks second_id first.
+        # Semantic contributions are multiplied by similarity (0.9).
         expected_first = (
             0.65 / 61 +
-            0.35 / 62
+            (0.35 * 0.9) / 62
         )
 
         expected_second = (
             0.65 / 62 +
-            0.35 / 61
+            (0.35 * 0.9) / 61
         )
 
         result_scores = {
@@ -422,7 +440,37 @@ class TestVindhyaIndex(unittest.TestCase):
 
         self.assertEqual(
             semantic_result["score"],
-            round(0.35 / 61, 6)
+            round((0.35 * 0.9) / 61, 6)
+        )
+
+    def test_semantic_only_document_below_threshold_is_excluded(self):
+        self.index.index_document(
+            "https://example.com/lexical",
+            "Mars",
+            "Mars exploration."
+        )
+
+        semantic_id = self.index.index_document(
+            "https://example.com/semantic",
+            "Planet discovery",
+            "Scientific exploration of distant worlds."
+        )
+
+        self.index.semantic_index = WeakSemanticIndex(
+            semantic_id,
+            0.50
+        )
+
+        results = self.index.search("mars", limit=5)
+        urls = [item["url"] for item in results]
+
+        self.assertIn(
+            "https://example.com/lexical",
+            urls
+        )
+        self.assertNotIn(
+            "https://example.com/semantic",
+            urls
         )
 
     def test_get_document_urls(self):

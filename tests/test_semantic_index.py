@@ -2,6 +2,7 @@
 import json
 import sqlite3
 import unittest
+import math
 
 from engine.semantic_index import SemanticIndex
 
@@ -213,6 +214,106 @@ class TestSemanticIndex(unittest.TestCase):
             self.semantic.search("space", limit=0),
             []
         )
+
+    def test_cosine_similarity_handles_non_normalized_vectors(self):
+
+        similarity = self.semantic.cosine_similarity(
+            [3.0, 0.0],
+            [5.0, 0.0]
+        )
+
+        self.assertAlmostEqual(similarity, 1.0)
+
+    def test_cosine_similarity_handles_orthogonal_vectors(self):
+
+        similarity = self.semantic.cosine_similarity(
+            [1.0, 0.0],
+            [0.0, 1.0]
+        )
+
+        self.assertAlmostEqual(similarity, 0.0)
+
+    def test_cosine_similarity_handles_zero_vector(self):
+
+        similarity = self.semantic.cosine_similarity(
+            [0.0, 0.0],
+            [1.0, 0.0]
+        )
+
+        self.assertEqual(similarity, 0.0)
+
+    def test_cosine_similarity_handles_different_dimensions(self):
+
+        similarity = self.semantic.cosine_similarity(
+            [1.0, 0.0],
+            [1.0]
+        )
+
+        self.assertEqual(similarity, 0.0)
+
+    def test_search_filters_below_similarity_threshold(self):
+
+        self.semantic.index_document(1, "Space", "Planets")
+        self.semantic.index_document(2, "Plants", "Biology")
+
+        results = self.semantic.search(
+            "space",
+            limit=10,
+            min_similarity=0.5
+        )
+
+        result_ids = [item[0] for item in results]
+
+        self.assertEqual(result_ids, [1])
+
+    def test_search_allows_lower_threshold_when_requested(self):
+
+        self.semantic.index_document(1, "Space", "Planets")
+        self.semantic.index_document(2, "Plants", "Biology")
+
+        results = self.semantic.search(
+            "space",
+            limit=10,
+            min_similarity=-0.1
+        )
+
+        self.assertEqual(len(results), 2)
+
+    def test_search_rejects_nan_threshold(self):
+
+        with self.assertRaises(ValueError):
+            self.semantic.search(
+                "space",
+                min_similarity=math.nan
+            )
+
+    def test_search_rejects_infinite_threshold(self):
+
+        for threshold in (math.inf, -math.inf):
+            with self.subTest(threshold=threshold):
+                with self.assertRaises(ValueError):
+                    self.semantic.search(
+                        "space",
+                        min_similarity=threshold
+                    )
+
+    def test_search_rejects_threshold_outside_range(self):
+
+        for threshold in (1.1, -1.1):
+            with self.subTest(threshold=threshold):
+                with self.assertRaises(ValueError):
+                    self.semantic.search(
+                        "space",
+                        min_similarity=threshold
+                    )
+
+    def test_search_rejects_non_numeric_threshold(self):
+
+        with self.assertRaises(ValueError):
+            self.semantic.search(
+                "space",
+                min_similarity="invalid"
+            )
 
 
 if __name__ == "__main__":

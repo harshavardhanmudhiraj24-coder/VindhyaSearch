@@ -21,6 +21,9 @@ class VindhyaIndex:
     BM25_WEIGHT = 0.65
     SEMANTIC_WEIGHT = 0.35
 
+    # Semantic-only documents need stronger similarity.
+    SEMANTIC_ONLY_MIN_SIMILARITY = 0.65
+
     def __init__(
         self,
         db_path="data/vindhya.db",
@@ -547,33 +550,73 @@ class VindhyaIndex:
             )
         }
 
+        # Keep the actual similarity, not only the semantic rank.
         semantic_ranks = {}
 
         for rank, (doc_id, similarity) in enumerate(
             semantic_matches,
             start=1
         ):
-            row = self.db.execute(
-                "SELECT url FROM documents WHERE id = ?",
-                (doc_id,)
-            ).fetchone()
 
-            if row:
-                semantic_ranks[row["url"]] = rank
+            try:
+                similarity = float(similarity)
+
+                if not math.isfinite(similarity):
+                    continue
+
+                if similarity <= 0.0:
+                    continue
+
+                row = self.db.execute(
+                    "SELECT url FROM documents WHERE id = ?",
+                    (doc_id,)
+                ).fetchone()
+
+                if not row:
+                    continue
+
+                url = row["url"]
+
+                # Semantic-only documents need stronger evidence.
+                if (
+                    url not in lexical_ranks
+                    and similarity < self.SEMANTIC_ONLY_MIN_SIMILARITY
+                ):
+                    continue
+
+                semantic_ranks[url] = (
+                    rank,
+                    similarity
+                )
+
+            except (TypeError, ValueError, OverflowError):
+                logger.warning(
+                    "Ignoring invalid semantic match: %r",
+                    (doc_id, similarity)
+                )
 
         combined_scores = {}
 
-        # Weighted Reciprocal Rank Fusion.
+        # BM25 remains the primary ranking signal.
         for url, rank in lexical_ranks.items():
+
             combined_scores[url] = (
-                combined_scores.get(url, 0.0)
-                + self.BM25_WEIGHT / (self.RRF_K + rank)
+                self.BM25_WEIGHT /
+                (self.RRF_K + rank)
             )
 
-        for url, rank in semantic_ranks.items():
+        # Semantic contribution is weighted by actual cosine similarity.
+        for url, (rank, similarity) in semantic_ranks.items():
+
+            semantic_contribution = (
+                self.SEMANTIC_WEIGHT
+                * similarity
+                / (self.RRF_K + rank)
+            )
+
             combined_scores[url] = (
                 combined_scores.get(url, 0.0)
-                + self.SEMANTIC_WEIGHT / (self.RRF_K + rank)
+                + semantic_contribution
             )
 
         combined_urls = sorted(
@@ -595,6 +638,7 @@ class VindhyaIndex:
 
             if url in result_map:
                 item = dict(result_map[url])
+
             else:
                 row = self.db.execute(
                     """

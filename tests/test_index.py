@@ -15,6 +15,21 @@ class FailingSemanticIndex:
         raise RuntimeError("Simulated semantic search failure")
 
 
+class FakeSemanticIndex:
+
+    def __init__(self, doc_ids):
+        self.doc_ids = doc_ids
+
+    def index_document(self, doc_id, title, body):
+        pass
+
+    def search(self, query, limit=50):
+        return [
+            (doc_id, 0.9)
+            for doc_id in self.doc_ids[:limit]
+        ]
+
+
 class TestTokenize(unittest.TestCase):
 
     def test_lowercase_conversion(self):
@@ -314,6 +329,100 @@ class TestVindhyaIndex(unittest.TestCase):
         self.assertEqual(
             [item["url"] for item in first],
             [item["url"] for item in second]
+        )
+
+    def test_weighted_rrf_constants(self):
+        self.assertEqual(VindhyaIndex.RRF_K, 60)
+        self.assertEqual(VindhyaIndex.BM25_WEIGHT, 0.65)
+        self.assertEqual(VindhyaIndex.SEMANTIC_WEIGHT, 0.35)
+
+    def test_weighted_rrf_combines_bm25_and_semantic_scores(self):
+        first_id = self.index.index_document(
+            "https://example.com/first",
+            "Mars",
+            "Mars planet."
+        )
+        second_id = self.index.index_document(
+            "https://example.com/second",
+            "Mars",
+            "Mars planet."
+        )
+
+        self.index.semantic_index = FakeSemanticIndex(
+            [second_id, first_id]
+        )
+
+        results = self.index.search("mars", limit=2)
+
+        self.assertEqual(len(results), 2)
+
+        # Both documents occur in both rankings.
+        # BM25 ranks first_id first; semantic ranks second_id first.
+        expected_first = (
+            0.65 / 61 +
+            0.35 / 62
+        )
+
+        expected_second = (
+            0.65 / 62 +
+            0.35 / 61
+        )
+
+        result_scores = {
+            item["url"]: item["score"]
+            for item in results
+        }
+
+        self.assertAlmostEqual(
+            result_scores["https://example.com/first"],
+            round(expected_first, 6),
+            places=6
+        )
+
+        self.assertAlmostEqual(
+            result_scores["https://example.com/second"],
+            round(expected_second, 6),
+            places=6
+        )
+
+    def test_weighted_rrf_supports_semantic_only_documents(self):
+        self.index.index_document(
+            "https://example.com/lexical",
+            "Mars",
+            "Mars exploration."
+        )
+
+        semantic_id = self.index.index_document(
+            "https://example.com/semantic",
+            "Planet discovery",
+            "Scientific exploration of distant worlds."
+        )
+
+        self.index.semantic_index = FakeSemanticIndex(
+            [semantic_id]
+        )
+
+        results = self.index.search("mars", limit=5)
+
+        urls = [item["url"] for item in results]
+
+        self.assertIn(
+            "https://example.com/lexical",
+            urls
+        )
+        self.assertIn(
+            "https://example.com/semantic",
+            urls
+        )
+
+        semantic_result = next(
+            item for item in results
+            if item["url"] == "https://example.com/semantic"
+        )
+
+        self.assertEqual(
+            semantic_result["score"],
+            round(0.35 / 61, 6)
         )
 
     def test_get_document_urls(self):

@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 class VindhyaIndex:
 
     EXPANSION_WEIGHT = 0.35
+
     RRF_K = 60
+    BM25_WEIGHT = 0.65
+    SEMANTIC_WEIGHT = 0.35
 
     def __init__(
         self,
@@ -301,7 +304,6 @@ class VindhyaIndex:
             return []
 
         # Remove duplicate query terms while preserving their order.
-        # Repeating a word must not artificially increase its weight.
         query_words = list(dict.fromkeys(
             self.tokenize(query)
         ))[:20]
@@ -510,7 +512,6 @@ class VindhyaIndex:
                 "score": round(item["score"], 4)
             })
 
-        # Use URL as a stable secondary sort key.
         results.sort(
             key=lambda item: (
                 -item["score"],
@@ -524,7 +525,6 @@ class VindhyaIndex:
             return lexical_results[:limit]
 
         try:
-            # Use normalized query terms for semantic search too.
             semantic_matches = self.semantic_index.search(
                 normalized_query,
                 limit=max(limit * 5, 50)
@@ -563,16 +563,17 @@ class VindhyaIndex:
 
         combined_scores = {}
 
+        # Weighted Reciprocal Rank Fusion.
         for url, rank in lexical_ranks.items():
             combined_scores[url] = (
                 combined_scores.get(url, 0.0)
-                + 1.0 / (self.RRF_K + rank)
+                + self.BM25_WEIGHT / (self.RRF_K + rank)
             )
 
         for url, rank in semantic_ranks.items():
             combined_scores[url] = (
                 combined_scores.get(url, 0.0)
-                + 1.0 / (self.RRF_K + rank)
+                + self.SEMANTIC_WEIGHT / (self.RRF_K + rank)
             )
 
         combined_urls = sorted(

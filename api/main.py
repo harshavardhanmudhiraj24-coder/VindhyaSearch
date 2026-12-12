@@ -1,3 +1,4 @@
+
 import sqlite3
 from typing import Optional
 
@@ -91,7 +92,13 @@ async def search(
     search_index = get_index()
 
     original_query = q.strip()
-    processed_query = QueryProcessor.process(original_query)
+
+    processed = QueryProcessor.process_with_expansions(
+        original_query
+    )
+
+    processed_query = processed["original"]
+    expansions = processed["expansions"]
 
     if not processed_query:
         raise HTTPException(
@@ -102,7 +109,8 @@ async def search(
     try:
         results = search_index.search(
             query=processed_query,
-            limit=limit
+            limit=limit,
+            query_expansions=expansions
         )
 
         return {

@@ -1,18 +1,22 @@
+
 import os
 import tempfile
 import unittest
 
 from engine.index import VindhyaIndex
+from engine.query_processor import QueryProcessor
 
 
 class TestRanking(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
+
         db_path = os.path.join(
             self.temp_dir.name,
             "ranking_test.db"
         )
+
         self.index = VindhyaIndex(db_path)
 
     def tearDown(self):
@@ -104,6 +108,72 @@ class TestRanking(unittest.TestCase):
             results[0]["title"],
             "Mars Exploration"
         )
+
+    def test_expansion_retrieves_related_document(self):
+
+        self.index.index_document(
+            "https://test.local/astronomy",
+            "Astronomy Guide",
+            "Astronomy studies stars, planets and galaxies."
+        )
+
+        expansions = QueryProcessor.expand(
+            "space science"
+        )
+
+        results = self.index.search(
+            "space science",
+            query_expansions=expansions
+        )
+
+        self.assertTrue(
+            any(
+                result["title"] == "Astronomy Guide"
+                for result in results
+            )
+        )
+
+    def test_original_match_ranks_above_expansion_only_match(self):
+
+        self.index.index_document(
+            "https://test.local/original",
+            "Space Science",
+            "Space science explores the universe."
+        )
+
+        self.index.index_document(
+            "https://test.local/expanded",
+            "Astronomy Guide",
+            "Astronomy studies stars and planets."
+        )
+
+        expansions = QueryProcessor.expand(
+            "space science"
+        )
+
+        results = self.index.search(
+            "space science",
+            query_expansions=expansions
+        )
+
+        self.assertEqual(len(results), 2)
+
+        self.assertEqual(
+            results[0]["title"],
+            "Space Science"
+        )
+
+    def test_search_without_expansion_keeps_exact_behavior(self):
+
+        self.index.index_document(
+            "https://test.local/astronomy",
+            "Astronomy Guide",
+            "Astronomy studies stars and galaxies."
+        )
+
+        results = self.index.search("space science")
+
+        self.assertEqual(results, [])
 
 
 if __name__ == "__main__":

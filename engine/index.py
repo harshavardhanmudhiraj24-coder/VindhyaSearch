@@ -1,3 +1,4 @@
+
 import sqlite3
 import re
 import math
@@ -5,8 +6,12 @@ import math
 from collections import Counter
 from pathlib import Path
 
+from engine.query_processor import QueryProcessor
+
 
 class VindhyaIndex:
+
+    EXPANSION_WEIGHT = 0.35
 
     def __init__(self, db_path="data/vindhya.db"):
 
@@ -259,7 +264,7 @@ class VindhyaIndex:
 
         return doc_id
 
-    def search(self, query, limit=10):
+    def search(self, query, limit=10, query_expansions=None):
 
         if limit <= 0:
             return []
@@ -271,9 +276,32 @@ class VindhyaIndex:
 
         query_words = query_words[:20]
 
-        unique_terms = list(
-            dict.fromkeys(query_words)
-        )
+        original_frequency = Counter(query_words)
+
+        # Original query terms always retain full weight.
+        weighted_terms = {
+            term: float(frequency)
+            for term, frequency in original_frequency.items()
+        }
+
+        # Add recognized alternative phrases at reduced weight.
+        if query_expansions is not None:
+
+            for expansion in query_expansions:
+
+                expansion_words = self.tokenize(expansion)
+
+                for term in expansion_words:
+
+                    if term in original_frequency:
+                        continue
+
+                    weighted_terms[term] = max(
+                        weighted_terms.get(term, 0.0),
+                        self.EXPANSION_WEIGHT
+                    )
+
+        unique_terms = list(weighted_terms)
 
         placeholders = ",".join(
             "?" for _ in unique_terms
@@ -307,16 +335,11 @@ class VindhyaIndex:
             )
 
             title_lengths[row["id"]] = title_length
-
             total_title_length += title_length
-
-        average_title_length = (
-            total_title_length / documents_count
-        )
 
         average_title_length = max(
             1.0,
-            average_title_length
+            total_title_length / documents_count
         )
 
         rows = self.db.execute(
@@ -348,13 +371,9 @@ class VindhyaIndex:
         scores = {}
 
         k1 = 1.5
-
         body_b = 0.75
         title_b = 0.30
-
         title_weight = 2.5
-
-        query_frequency = Counter(query_words)
 
         for row in rows:
 
@@ -370,19 +389,19 @@ class VindhyaIndex:
             )
 
             body_score = self.bm25_component(
-                term_frequency=row["body_tf"],
-                document_length=row["doc_length"],
-                average_length=average_body_length,
-                k1=k1,
-                b=body_b
+                row["body_tf"],
+                row["doc_length"],
+                average_body_length,
+                k1,
+                body_b
             )
 
             title_score = self.bm25_component(
-                term_frequency=row["title_tf"],
-                document_length=title_lengths[row["id"]],
-                average_length=average_title_length,
-                k1=k1,
-                b=title_b
+                row["title_tf"],
+                title_lengths[row["id"]],
+                average_title_length,
+                k1,
+                title_b
             )
 
             score = idf * (
@@ -399,12 +418,17 @@ class VindhyaIndex:
                     "title": row["title"] or "",
                     "body": row["body"] or "",
                     "score": 0.0,
-                    "matched_terms": set()
+                    "matched_terms": set(),
+                    "original_matches": set()
                 }
 
-            scores[doc_id]["score"] += (
-                score * query_frequency[term]
-            )
+            weight = weighted_terms[term]
+
+            scores[doc_id]["score"] += score * weight
+
+            if term in original_frequency:
+
+                scores[doc_id]["original_matches"].add(term)
 
             scores[doc_id]["matched_terms"].add(term)
 
@@ -412,38 +436,24 @@ class VindhyaIndex:
 
         normalized_query = " ".join(query_words)
 
-        total_terms = len(
-            set(query_words)
-        )
+        total_terms = len(set(query_words))
 
         for item in scores.values():
 
             matched_count = len(
-                item["matched_terms"]
+                item["original_matches"]
             )
 
-            coverage = (
-                matched_count / total_terms
-            )
+            coverage = matched_count / total_terms
 
-            coverage_boost = (
-                1.0 + 1.5 * coverage
-            )
-
-            title_tokens = self.tokenize(
-                item["title"]
-            )
-
-            body_tokens = self.tokenize(
-                item["body"]
-            )
+            coverage_boost = 1.0 + 1.5 * coverage
 
             normalized_title = " ".join(
-                title_tokens
+                self.tokenize(item["title"])
             )
 
             normalized_body = " ".join(
-                body_tokens
+                self.tokenize(item["body"])
             )
 
             phrase_boost = 0.0
@@ -480,10 +490,7 @@ class VindhyaIndex:
                 "title": item["title"],
                 "url": item["url"],
                 "snippet": snippet,
-                "score": round(
-                    item["score"],
-                    4
-                )
+                "score": round(item["score"], 4)
             })
 
         return output

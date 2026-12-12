@@ -1,3 +1,4 @@
+
 import time
 import threading
 import re
@@ -87,7 +88,7 @@ class RobotsManager:
         selected_entry = None
 
         for entry in parser.entries:
-            if entry.applies(user_agent):
+            if entry.applies_to(user_agent):
                 selected_entry = entry
                 break
 
@@ -101,9 +102,6 @@ class RobotsManager:
 
         for rule in selected_entry.rulelines:
 
-            # RobotFileParser percent-encodes special
-            # characters such as *, $, ?, and =.
-            # Decode them before interpreting the rule.
             pattern = unquote(rule.path)
 
             anchored = pattern.endswith("$")
@@ -113,7 +111,6 @@ class RobotsManager:
 
             expression = "^" + re.escape(pattern)
 
-            # Robots wildcard: * matches any sequence.
             expression = expression.replace(
                 r"\*",
                 ".*"
@@ -146,7 +143,6 @@ class RobotsManager:
             if item[0] == longest
         ]
 
-        # Allow wins when equally specific rules match.
         return any(
             item[1] for item in best_rules
         )

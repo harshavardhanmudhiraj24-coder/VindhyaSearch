@@ -1,8 +1,18 @@
+
 import os
 import tempfile
 import unittest
 
 from engine.index import VindhyaIndex
+
+
+class FailingSemanticIndex:
+
+    def index_document(self, doc_id, title, body):
+        raise RuntimeError("Simulated semantic indexing failure")
+
+    def search(self, query, limit=50):
+        raise RuntimeError("Simulated semantic search failure")
 
 
 class TestTokenize(unittest.TestCase):
@@ -20,16 +30,10 @@ class TestTokenize(unittest.TestCase):
         )
 
     def test_empty_input(self):
-        self.assertEqual(
-            VindhyaIndex.tokenize(""),
-            []
-        )
+        self.assertEqual(VindhyaIndex.tokenize(""), [])
 
     def test_none_input(self):
-        self.assertEqual(
-            VindhyaIndex.tokenize(None),
-            []
-        )
+        self.assertEqual(VindhyaIndex.tokenize(None), [])
 
     def test_numbers(self):
         self.assertEqual(
@@ -51,12 +55,10 @@ class TestMakeSnippet(unittest.TestCase):
             "Mars is a planet in our solar system.",
             ["mars"]
         )
-
         self.assertIn("Mars", snippet)
 
     def test_no_matching_word(self):
         body = "The Earth revolves around the Sun."
-
         self.assertEqual(
             VindhyaIndex.make_snippet(body, ["mars"]),
             body
@@ -64,24 +66,16 @@ class TestMakeSnippet(unittest.TestCase):
 
     def test_maximum_length_without_match(self):
         body = "A" * 500
-
         snippet = VindhyaIndex.make_snippet(
-            body,
-            ["mars"],
-            max_length=100
+            body, ["mars"], max_length=100
         )
-
         self.assertEqual(len(snippet), 100)
 
     def test_long_body_adds_ellipsis(self):
         body = "A" * 150 + "Mars" + "B" * 150
-
         snippet = VindhyaIndex.make_snippet(
-            body,
-            ["mars"],
-            max_length=100
+            body, ["mars"], max_length=100
         )
-
         self.assertIn("Mars", snippet)
         self.assertTrue(snippet.startswith("..."))
         self.assertTrue(snippet.endswith("..."))
@@ -92,12 +86,10 @@ class TestVindhyaIndex(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
-
         self.db_path = os.path.join(
             self.temp_dir.name,
             "test_index.db"
         )
-
         self.index = VindhyaIndex(self.db_path)
 
     def tearDown(self):
@@ -114,7 +106,6 @@ class TestVindhyaIndex(unittest.TestCase):
         ).fetchall()
 
         tables = {row["name"] for row in rows}
-
         self.assertTrue(
             {"documents", "terms", "postings"}.issubset(tables)
         )
@@ -125,7 +116,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Mars Exploration",
             "Mars is a planet."
         )
-
         self.assertGreater(doc_id, 0)
 
     def test_search_finds_document(self):
@@ -134,9 +124,7 @@ class TestVindhyaIndex(unittest.TestCase):
             "Mars Exploration",
             "Mars is a planet."
         )
-
         results = self.index.search("mars")
-
         self.assertEqual(len(results), 1)
         self.assertEqual(
             results[0]["url"],
@@ -149,14 +137,11 @@ class TestVindhyaIndex(unittest.TestCase):
             "Space Science",
             "Study planets and stars."
         )
-
         result = self.index.search("space")[0]
-
         self.assertEqual(
             set(result.keys()),
             {"title", "url", "snippet", "score"}
         )
-
         self.assertIsInstance(result["score"], float)
 
     def test_search_unknown_word(self):
@@ -165,11 +150,7 @@ class TestVindhyaIndex(unittest.TestCase):
             "Space Science",
             "Study planets and stars."
         )
-
-        self.assertEqual(
-            self.index.search("dinosaurs"),
-            []
-        )
+        self.assertEqual(self.index.search("dinosaurs"), [])
 
     def test_empty_query(self):
         self.index.index_document(
@@ -177,7 +158,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Space Science",
             "Study planets and stars."
         )
-
         self.assertEqual(self.index.search(""), [])
         self.assertEqual(self.index.search("!!!"), [])
 
@@ -187,16 +167,8 @@ class TestVindhyaIndex(unittest.TestCase):
             "Space Science",
             "Study planets and stars."
         )
-
-        self.assertEqual(
-            self.index.search("space", limit=0),
-            []
-        )
-
-        self.assertEqual(
-            self.index.search("space", limit=-1),
-            []
-        )
+        self.assertEqual(self.index.search("space", limit=0), [])
+        self.assertEqual(self.index.search("space", limit=-1), [])
 
     def test_search_limit(self):
         for number in range(5):
@@ -205,9 +177,7 @@ class TestVindhyaIndex(unittest.TestCase):
                 "Space Science",
                 "Space and planets."
             )
-
         results = self.index.search("space", limit=2)
-
         self.assertEqual(len(results), 2)
 
     def test_duplicate_url_updates_document(self):
@@ -216,7 +186,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Old Title",
             "Old information about Jupiter."
         )
-
         second_id = self.index.index_document(
             "https://example.com/page",
             "New Title",
@@ -228,16 +197,11 @@ class TestVindhyaIndex(unittest.TestCase):
         count = self.index.db.execute(
             "SELECT COUNT(*) FROM documents"
         ).fetchone()[0]
-
         self.assertEqual(count, 1)
 
-        self.assertEqual(
-            self.index.search("jupiter"),
-            []
-        )
+        self.assertEqual(self.index.search("jupiter"), [])
 
         results = self.index.search("saturn")
-
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "New Title")
 
@@ -247,7 +211,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Old Jupiter",
             "Jupiter information."
         )
-
         self.index.index_document(
             "https://example.com/page",
             "New Saturn",
@@ -272,7 +235,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Mars",
             "Mars is red."
         )
-
         self.index.index_document(
             "https://example.com/two",
             "Mars",
@@ -283,7 +245,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "SELECT df FROM terms WHERE term = ?",
             ("mars",)
         ).fetchone()
-
         self.assertEqual(row["df"], 2)
 
     def test_title_match_ranks_higher(self):
@@ -292,7 +253,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "Mars",
             "Common words"
         )
-
         self.index.index_document(
             "https://example.com/body",
             "Other Topic",
@@ -300,9 +260,7 @@ class TestVindhyaIndex(unittest.TestCase):
         )
 
         results = self.index.search("mars")
-
         self.assertEqual(len(results), 2)
-
         self.assertEqual(
             results[0]["url"],
             "https://example.com/title"
@@ -314,7 +272,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "First",
             "First document."
         )
-
         self.index.index_document(
             "https://example.com/two",
             "Second",
@@ -322,7 +279,6 @@ class TestVindhyaIndex(unittest.TestCase):
         )
 
         urls = self.index.get_document_urls()
-
         self.assertEqual(len(urls), 2)
         self.assertIn("https://example.com/one", urls)
         self.assertIn("https://example.com/two", urls)
@@ -333,7 +289,6 @@ class TestVindhyaIndex(unittest.TestCase):
             "",
             ""
         )
-
         self.index.index_document(
             "https://example.com/mars",
             "Mars",
@@ -341,7 +296,43 @@ class TestVindhyaIndex(unittest.TestCase):
         )
 
         results = self.index.search("mars")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://example.com/mars"
+        )
 
+    def test_semantic_indexing_failure_keeps_bm25_working(self):
+        self.index.semantic_index = FailingSemanticIndex()
+
+        doc_id = self.index.index_document(
+            "https://example.com/mars",
+            "Mars Exploration",
+            "Mars is a planet."
+        )
+
+        self.assertGreater(doc_id, 0)
+        self.assertIsNone(self.index.semantic_index)
+
+        results = self.index.search("mars")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://example.com/mars"
+        )
+
+    def test_semantic_search_failure_falls_back_to_bm25(self):
+        self.index.index_document(
+            "https://example.com/mars",
+            "Mars Exploration",
+            "Mars is a planet."
+        )
+
+        self.index.semantic_index = FailingSemanticIndex()
+
+        results = self.index.search("mars")
+
+        self.assertIsNone(self.index.semantic_index)
         self.assertEqual(len(results), 1)
         self.assertEqual(
             results[0]["url"],
@@ -351,4 +342,3 @@ class TestVindhyaIndex(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-    

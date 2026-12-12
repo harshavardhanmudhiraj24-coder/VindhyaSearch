@@ -8,7 +8,6 @@ class HTMLParser:
     DEFAULT_MAX_LINKS = 100
 
     def __init__(self, max_links=DEFAULT_MAX_LINKS):
-
         try:
             max_links = int(max_links)
         except (TypeError, ValueError):
@@ -21,7 +20,6 @@ class HTMLParser:
 
     @staticmethod
     def _valid_http_url(url):
-
         try:
             parts = urlsplit(url)
 
@@ -31,13 +29,11 @@ class HTMLParser:
                 and not parts.username
                 and not parts.password
             )
-
         except (TypeError, ValueError):
             return False
 
     @staticmethod
     def _extract_description(soup):
-
         for meta in soup.find_all("meta"):
             name = (
                 meta.get("name")
@@ -55,7 +51,6 @@ class HTMLParser:
 
     @staticmethod
     def _extract_headings(soup):
-
         headings = []
 
         for element in soup.find_all(
@@ -67,6 +62,31 @@ class HTMLParser:
                 headings.append(text)
 
         return headings
+
+    @staticmethod
+    def _extract_paragraphs(element):
+        paragraphs = []
+
+        for paragraph in element.find_all("p"):
+            text = paragraph.get_text(" ", strip=True)
+
+            if text:
+                paragraphs.append(text)
+
+        return paragraphs
+
+    @staticmethod
+    def _looks_like_javascript_shell(soup):
+        has_application_root = bool(
+            soup.find(id="root")
+            or soup.find(id="app")
+            or soup.find(id="__next")
+            or soup.find(attrs={"ng-version": True})
+        )
+
+        has_script = bool(soup.find("script"))
+
+        return has_application_root and has_script
 
     def parse(self, html, base_url):
 
@@ -87,30 +107,59 @@ class HTMLParser:
             title = soup.title.get_text(" ", strip=True)
 
         description = self._extract_description(soup)
-
         headings = self._extract_headings(soup)
 
-        # Remove elements that usually do not contain
-        # useful main-page text.
+        # Detect application shells BEFORE removing scripts.
+        javascript_shell_candidate = (
+            self._looks_like_javascript_shell(soup)
+        )
+
+        noscript_text = []
+
+        for element in soup.find_all("noscript"):
+            text = element.get_text(" ", strip=True)
+
+            if text:
+                noscript_text.append(text)
+
         for element in soup([
             "script",
             "style",
-            "noscript",
             "svg",
             "iframe",
             "canvas",
             "form",
             "nav",
             "footer",
-            "header"
+            "header",
+            "noscript"
         ]):
             element.decompose()
 
-        body_element = soup.body if soup.body else soup
+        content_element = (
+            soup.find("main")
+            or soup.find("article")
+            or soup.find(attrs={"role": "main"})
+            or (soup.body if soup.body else soup)
+        )
 
-        body = body_element.get_text(
+        paragraphs = self._extract_paragraphs(content_element)
+
+        body = content_element.get_text(
             separator=" ",
             strip=True
+        )
+
+        content_source = "html"
+
+        if not body.strip() and noscript_text:
+            body = " ".join(noscript_text)
+            paragraphs = []
+            content_source = "noscript"
+
+        is_javascript_shell = (
+            javascript_shell_candidate
+            and not body.strip()
         )
 
         links = []
@@ -140,6 +189,10 @@ class HTMLParser:
             "title": title,
             "description": description,
             "headings": headings,
+            "paragraphs": paragraphs,
             "body": body,
-            "links": links
+            "links": links,
+            "content_source": content_source,
+            "is_javascript_shell": is_javascript_shell,
+            "has_meaningful_content": bool(body.strip()),
         }

@@ -2,6 +2,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -102,8 +103,8 @@ def build_parser():
 
     parser.add_argument(
         "--db",
-        default="data/student_vindhya.db",
-        help="Student search index database path",
+        default="data/vindhya.db",
+        help="Shared Vindhya Search index database path",
     )
 
     parser.add_argument(
@@ -134,6 +135,11 @@ def main(argv=None):
     if args.minimum_delay < 0:
         parser.error("--minimum-delay cannot be negative")
 
+    semantic_enabled = os.getenv(
+        "VINDHYA_SEMANTIC_ENABLED",
+        "0"
+    ).strip().lower() in ("1", "true", "yes", "on")
+
     seed_path = project_path(args.seeds)
 
     try:
@@ -152,7 +158,6 @@ def main(argv=None):
 
     seed_urls = [] if args.no_seeds else approved_urls
 
-    # Manual URLs must belong to an approved exact hostname.
     for url in args.urls:
         if not allowlist.allows(url):
             parser.error(
@@ -179,6 +184,7 @@ def main(argv=None):
             max_depth=args.max_depth,
             minimum_delay=args.minimum_delay,
             allowlist=allowlist,
+            semantic_enabled=semantic_enabled,
         )
 
         added = 0
@@ -223,6 +229,7 @@ def main(argv=None):
                 f"{report['disallowed_links_skipped']}"
             )
             print(f"Pages deferred : {report['deferred']}")
+            print(f"Semantic search: {'enabled' if crawler.semantic_enabled else 'disabled'}")
             print(f"Index database : {index_path}")
             print(f"Frontier DB    : {frontier_path}")
 

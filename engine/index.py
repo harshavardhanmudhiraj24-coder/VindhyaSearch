@@ -2,6 +2,7 @@
 import sqlite3
 import re
 import math
+import logging
 
 from collections import Counter
 from pathlib import Path
@@ -9,11 +10,19 @@ from pathlib import Path
 from engine.query_processor import QueryProcessor
 
 
+logger = logging.getLogger(__name__)
+
+
 class VindhyaIndex:
 
     EXPANSION_WEIGHT = 0.35
+    RRF_K = 60
 
-    def __init__(self, db_path="data/vindhya.db"):
+    def __init__(
+        self,
+        db_path="data/vindhya.db",
+        semantic_index=None
+    ):
 
         Path(db_path).parent.mkdir(
             parents=True,
@@ -61,6 +70,8 @@ class VindhyaIndex:
         """)
 
         self.db.commit()
+
+        self.semantic_index = semantic_index
 
     @staticmethod
     def tokenize(text):
@@ -262,6 +273,26 @@ class VindhyaIndex:
                 """
             )
 
+        # Semantic indexing is optional.
+        # A semantic failure must never undo successful BM25 indexing.
+        if self.semantic_index is not None:
+
+            try:
+                self.semantic_index.index_document(
+                    doc_id,
+                    title,
+                    body
+                )
+
+            except Exception:
+                logger.exception(
+                    "Semantic indexing failed for %s. "
+                    "Continuing with BM25 indexing.",
+                    url
+                )
+
+                self.semantic_index = None
+
         return doc_id
 
     def search(self, query, limit=10, query_expansions=None):
@@ -278,13 +309,11 @@ class VindhyaIndex:
 
         original_frequency = Counter(query_words)
 
-        # Original query terms always retain full weight.
         weighted_terms = {
             term: float(frequency)
             for term, frequency in original_frequency.items()
         }
 
-        # Add recognized alternative phrases at reduced weight.
         if query_expansions is not None:
 
             for expansion in query_expansions:
@@ -427,7 +456,6 @@ class VindhyaIndex:
             scores[doc_id]["score"] += score * weight
 
             if term in original_frequency:
-
                 scores[doc_id]["original_matches"].add(term)
 
             scores[doc_id]["matched_terms"].add(term)
@@ -470,28 +498,123 @@ class VindhyaIndex:
                 item["score"] * phrase_boost
             )
 
-            results.append(item)
+            results.append({
+                "title": item["title"],
+                "url": item["url"],
+                "snippet": self.make_snippet(
+                    item["body"],
+                    unique_terms
+                ),
+                "score": round(item["score"], 4)
+            })
 
         results.sort(
             key=lambda item: item["score"],
             reverse=True
         )
 
-        output = []
+        lexical_results = results
 
-        for item in results[:limit]:
+        if self.semantic_index is None:
+            return lexical_results[:limit]
 
-            snippet = self.make_snippet(
-                item["body"],
-                unique_terms
+        try:
+            semantic_matches = self.semantic_index.search(
+                query,
+                limit=max(limit * 5, 50)
             )
 
-            output.append({
-                "title": item["title"],
-                "url": item["url"],
-                "snippet": snippet,
-                "score": round(item["score"], 4)
-            })
+        except Exception:
+            logger.exception(
+                "Semantic search failed. "
+                "Returning BM25 results."
+            )
+
+            self.semantic_index = None
+            return lexical_results[:limit]
+
+        lexical_ranks = {
+            item["url"]: rank
+            for rank, item in enumerate(
+                lexical_results,
+                start=1
+            )
+        }
+
+        semantic_ranks = {}
+
+        for rank, (doc_id, similarity) in enumerate(
+            semantic_matches,
+            start=1
+        ):
+            row = self.db.execute(
+                "SELECT url FROM documents WHERE id = ?",
+                (doc_id,)
+            ).fetchone()
+
+            if row:
+                semantic_ranks[row["url"]] = rank
+
+        combined_scores = {}
+
+        for url, rank in lexical_ranks.items():
+            combined_scores[url] = (
+                combined_scores.get(url, 0.0)
+                + 1.0 / (self.RRF_K + rank)
+            )
+
+        for url, rank in semantic_ranks.items():
+            combined_scores[url] = (
+                combined_scores.get(url, 0.0)
+                + 1.0 / (self.RRF_K + rank)
+            )
+
+        combined_urls = sorted(
+            combined_scores,
+            key=lambda url: combined_scores[url],
+            reverse=True
+        )[:limit]
+
+        result_map = {
+            item["url"]: item
+            for item in lexical_results
+        }
+
+        output = []
+
+        for url in combined_urls:
+
+            if url in result_map:
+                item = dict(result_map[url])
+            else:
+                row = self.db.execute(
+                    """
+                    SELECT title, body, url
+                    FROM documents
+                    WHERE url = ?
+                    """,
+                    (url,)
+                ).fetchone()
+
+                if not row:
+                    continue
+
+                item = {
+                    "title": row["title"] or "",
+                    "url": row["url"],
+                    "snippet": self.make_snippet(
+                        row["body"],
+                        query_words
+                    ),
+                    "score": 0.0
+                }
+
+            item["score"] = round(
+                combined_scores[url],
+                6
+            )
+
+            output.append(item)
 
         return output
 
@@ -507,5 +630,4 @@ class VindhyaIndex:
         ]
 
     def close(self):
-
         self.db.close()

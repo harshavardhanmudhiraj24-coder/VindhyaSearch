@@ -51,7 +51,8 @@ class VindhyaCrawler:
         max_depth=3,
         minimum_delay=1.0,
         allowlist=None,
-        moderation_path="data/student_moderation.db"
+        moderation_path="data/student_moderation.db",
+        semantic_enabled=False
     ):
         self.frontier = URLFrontier(frontier_path)
 
@@ -74,6 +75,30 @@ class VindhyaCrawler:
         )
 
         self.index = VindhyaIndex(db_path)
+
+        self.semantic_enabled = False
+
+        if semantic_enabled:
+            try:
+                from engine.semantic_index import SemanticIndex
+
+                self.index.semantic_index = SemanticIndex(
+                    self.index.db
+                )
+
+                self.semantic_enabled = True
+
+                logging.info(
+                    "Crawler multilingual semantic indexing enabled."
+                )
+
+            except Exception:
+                self.index.semantic_index = None
+
+                logging.exception(
+                    "Semantic indexing could not start. "
+                    "Continuing with BM25 indexing."
+                )
 
         self.content_filter = StudentContentFilter()
 
@@ -209,19 +234,38 @@ class VindhyaCrawler:
         description = parsed.get("description", "")
         headings = parsed.get("headings", [])
 
-        if not body.strip():
-            raise FetchError(
-                "Page contains no indexable text"
+        if parsed.get("is_javascript_shell", False):
+            decision = FilterDecision.REVIEW.value
+
+            classification = {
+                "decision": decision,
+                "reason": (
+                    "JavaScript-rendered page detected. "
+                    "Main content could not be extracted "
+                    "from the returned HTML."
+                ),
+                "matched_terms": []
+            }
+
+            logging.info(
+                "JavaScript shell sent for review: %s",
+                final_url
             )
 
-        classification = self.content_filter.classify(
-            title=title,
-            description=description,
-            headings=headings,
-            body=body
-        )
+        else:
+            if not body.strip():
+                raise FetchError(
+                    "Page contains no indexable text"
+                )
 
-        decision = classification["decision"]
+            classification = self.content_filter.classify(
+                title=title,
+                description=description,
+                headings=headings,
+                body=body
+            )
+
+            decision = classification["decision"]
 
         if decision == FilterDecision.ACCEPT.value:
 

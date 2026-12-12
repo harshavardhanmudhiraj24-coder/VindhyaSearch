@@ -1,4 +1,6 @@
 
+import logging
+import os
 import sqlite3
 from typing import Optional
 
@@ -10,12 +12,13 @@ from engine.index import VindhyaIndex
 from engine.query_processor import QueryProcessor
 
 
+logger = logging.getLogger(__name__)
+
 app = FastAPI(
     title="Vindhya Search API",
     description="API for the Vindhya independent search engine",
     version="1.0.0"
 )
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,14 +28,73 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
-
 index: Optional[VindhyaIndex] = None
+
+
+def initialize_semantic_search(search_index):
+    """
+    Enable semantic search when VINDHYA_SEMANTIC_ENABLED=1.
+    If initialization fails, retain normal BM25 search.
+    """
+
+    enabled = os.getenv(
+        "VINDHYA_SEMANTIC_ENABLED", "0"
+    ).strip().lower()
+
+    if enabled not in ("1", "true", "yes", "on"):
+        logger.info("Semantic search is disabled.")
+        return
+
+    try:
+        from engine.semantic_index import SemanticIndex
+
+        semantic_index = SemanticIndex(search_index.db)
+        search_index.semantic_index = semantic_index
+
+        # Add vectors for documents that existed before semantic
+        # search was enabled.
+        rows = search_index.db.execute(
+            """
+            SELECT id, title, body
+            FROM documents
+            WHERE id NOT IN (
+                SELECT doc_id FROM semantic_vectors
+            )
+            """
+        ).fetchall()
+
+        indexed = 0
+
+        for row in rows:
+            semantic_index.index_document(
+                row["id"],
+                row["title"],
+                row["body"]
+            )
+            indexed += 1
+
+        logger.info(
+            "Semantic search enabled. Backfilled %s documents.",
+            indexed
+        )
+
+    except Exception:
+        search_index.semantic_index = None
+        logger.exception(
+            "Semantic search initialization failed. "
+            "Continuing with BM25."
+        )
 
 
 @app.on_event("startup")
 async def startup_event():
     global index
-    index = VindhyaIndex(db_path=INDEX_DATABASE_PATH)
+
+    index = VindhyaIndex(
+        db_path=INDEX_DATABASE_PATH
+    )
+
+    initialize_semantic_search(index)
 
 
 @app.on_event("shutdown")
@@ -60,7 +122,12 @@ async def root():
         "name": "Vindhya Search API",
         "version": "1.0.0",
         "status": "running",
-        "endpoints": ["/", "/health", "/search", "/stats"]
+        "endpoints": [
+            "/",
+            "/health",
+            "/search",
+            "/stats"
+        ]
     }
 
 
@@ -69,12 +136,19 @@ async def health():
     search_index = get_index()
 
     try:
-        search_index.db.execute("SELECT 1").fetchone()
+        search_index.db.execute(
+            "SELECT 1"
+        ).fetchone()
 
         return {
             "status": "healthy",
             "database": "connected",
-            "service": "Vindhya Search API"
+            "service": "Vindhya Search API",
+            "semantic_search": (
+                "enabled"
+                if search_index.semantic_index is not None
+                else "disabled"
+            )
         }
 
     except sqlite3.Error:
@@ -86,8 +160,16 @@ async def health():
 
 @app.get("/search")
 async def search(
-    q: str = Query(..., min_length=1, max_length=200),
-    limit: int = Query(10, ge=1, le=50)
+    q: str = Query(
+        ...,
+        min_length=1,
+        max_length=200
+    ),
+    limit: int = Query(
+        10,
+        ge=1,
+        le=50
+    )
 ):
     search_index = get_index()
 
@@ -114,20 +196,49 @@ async def search(
             query_expansions=expansions
         )
 
-        return {
-            "query": original_query,
-            "corrected_query": corrected_query,
-            "recognized_concepts": recognized_concepts,
-            "expansions": expansions,
-            "count": len(results),
-            "results": results
-        }
-
     except sqlite3.Error:
         raise HTTPException(
             status_code=500,
             detail="Search database error"
         )
+
+    except Exception:
+        logger.exception(
+            "Search failed. Retrying with BM25 only."
+        )
+
+        # Disable a failing semantic component and retry
+        # with the existing lexical search.
+        search_index.semantic_index = None
+
+        try:
+            results = search_index.search(
+                query=corrected_query,
+                limit=limit,
+                query_expansions=expansions
+            )
+
+        except sqlite3.Error:
+            raise HTTPException(
+                status_code=500,
+                detail="Search database error"
+            )
+
+        except Exception:
+            logger.exception("BM25 search also failed.")
+            raise HTTPException(
+                status_code=500,
+                detail="Search failed"
+            )
+
+    return {
+        "query": original_query,
+        "corrected_query": corrected_query,
+        "recognized_concepts": recognized_concepts,
+        "expansions": expansions,
+        "count": len(results),
+        "results": results
+    }
 
 
 @app.get("/stats")
@@ -147,13 +258,21 @@ async def stats():
             "SELECT COUNT(*) FROM postings"
         ).fetchone()[0]
 
+        semantic_vectors = 0
+
+        if search_index.semantic_index is not None:
+            semantic_vectors = search_index.db.execute(
+                "SELECT COUNT(*) FROM semantic_vectors"
+            ).fetchone()[0]
+
         return {
             "service": "Vindhya Search",
             "database": "connected",
             "statistics": {
                 "documents": documents,
                 "terms": terms,
-                "postings": postings
+                "postings": postings,
+                "semantic_vectors": semantic_vectors
             }
         }
 

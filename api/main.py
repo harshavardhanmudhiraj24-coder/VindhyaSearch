@@ -1,3 +1,5 @@
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 import json
 import logging
@@ -332,17 +334,7 @@ def get_index():
 
 @app.get("/")
 async def root():
-    return {
-        "name": "Vindhya Search API",
-        "version": "1.0.0",
-        "status": "running",
-        "endpoints": [
-            "/",
-            "/health",
-            "/search",
-            "/stats"
-        ]
-    }
+    return FileResponse(Path(__file__).resolve().parent.parent / "frontend" / "index.html")
 
 
 @app.get("/health")

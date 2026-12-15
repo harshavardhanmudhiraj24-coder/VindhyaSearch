@@ -641,6 +641,13 @@ $("#resultsForm").addEventListener("submit", event => {
  performSearch(resultsInput.value);
 });
 
+/* Open searches directly from URL parameters (used by Vindhya Browser). */
+const initialQuery = new URLSearchParams(window.location.search).get("q");
+if (initialQuery && initialQuery.trim()) {
+ homeInput.value = initialQuery;
+ performSearch(initialQuery);
+}
+
 /* Home navigation */
 function showHome() {
  if (activeController) {
